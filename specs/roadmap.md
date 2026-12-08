@@ -37,8 +37,8 @@ Status legend:
 
 - `main` has **one commit** ("Initial Version of IWapp"), which contains most of M0 and part of M1.
 - **Three stacked PRs** are open and unmerged: #1 Circle above Sector, #2 leadership posts, #3 leader required. They're M2 hierarchy foundations, built early because ADR 0006 moved `org_unit`/`membership` into M0 for the seed.
-- **Uncommitted** on the current branch: `GET /users/:id`, and changes to `errors.ts`, `policy.ts` and `deploy.yml`. These are unrelated to the PR #3 commit that sits on the same branch.
-- **Drafted:** `specs/features/admin-users.md` (list, search, detail and add user).
+- **Uncommitted** (in the working tree on `chore/roadmap`, not part of the roadmap PR): `GET /users/:id`, changes to `errors.ts`, `policy.ts` and `deploy.yml`, and the draft `specs/features/admin-users.md` (list, search, detail and add user). They move to `feat/m0-admin-users` next; the draft must pass the §1 gate again first.
+- **This roadmap** is on `chore/roadmap` (commit `ebbead1`), pushed; its PR is not opened yet.
 - Milestone order has drifted: work is labelled `m2` while M1 and parts of M0 are unfinished. §5 proposes how to get back on track.
 
 ## 3. Traceability by milestone (master spec §12)
