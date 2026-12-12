@@ -1,12 +1,19 @@
-name: CI Pipeline to deploy application
+name: CI
 
+# Pull requests get the full pipeline; main is re-checked after every merge. Plain pushes to a
+# branch without a PR don't run CI (otherwise every push to a PR branch would run it twice).
 on:
   push:
-    branches: ['**']
+    branches: [main]
+  pull_request:
+
+# Read-only: CI checks code, it never changes it.
+permissions:
+  contents: read
 
 jobs:
-  ci:
-    name: Start the remote VM
+  test:
+    name: Test
     runs-on: ubuntu-latest
     steps:
       - name: Checks out codebase
@@ -24,6 +31,18 @@ jobs:
       - name: Install all the required dependencies
         run: pnpm install --frozen-lockfile
 
+      # Fast checks first (seconds), so a style or type mistake fails before minutes of tests.
+      - name: Format check (Prettier; run `pnpm format` locally to fix)
+        run: pnpm format:check
+
+      - name: Lint (ESLint, incl. module boundaries)
+        run: pnpm lint
+
+      # Tests run TypeScript with its types stripped, not checked; this is the only type check
+      # before merge. (No separate build step: see roadmap §7.)
+      - name: Typecheck (tsc --noEmit)
+        run: pnpm typecheck
+
       - name: Unit Tests
         run: pnpm test
 
@@ -40,3 +59,19 @@ jobs:
 
       - name: E2E Tests
         run: pnpm e2e
+
+  # Compares the PR's lockfile with the base branch and fails if a new or upgraded package has a
+  # known vulnerability. Needs a base to compare against, so it only runs on pull requests. It reads
+  # GitHub's advisory data, so it needs no Node, pnpm or install, and runs alongside `test`.
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checks out codebase
+        uses: actions/checkout@v7
+
+      - name: Review new and changed dependencies
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: moderate
