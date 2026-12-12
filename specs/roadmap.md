@@ -1,9 +1,9 @@
 # IWApp MVP roadmap and traceability
 
 - **Status:** Accepted 2026-12-06 (sequence in §5 approved). The gate in §1 applies to every scope or spec change.
-- **Date:** 2026-12-06
+- **Date:** 2026-12-06. **Last reconciled:** 2026-12-12 (M0 rows, §2, A0, PR #1's row)
 - **Source of truth:** `specs/IWApp_MVP_Technical_Spec.md` (the "master spec"; §n and line numbers refer to it)
-- **Evidence base:** the repository as of branch `feat/m2-leader-required` (uncommitted changes included), open PRs #1–#3, and ADRs 0001–0014
+- **Evidence base:** `main` at `92de8a7` (PRs #1 and #4 merged), open PRs #2–#3, branch `rescue/users-work`, ADRs 0001–0013 on `main` (0014 is in PR #3), and the staging deploy runs of 2026-12-11
 
 This document answers three questions: **what the master spec requires, what is built, and in what order the rest gets built.** Every row traces back to the master spec.
 
@@ -35,10 +35,11 @@ Status legend:
 
 ## 2. Where we are today (snapshot)
 
-- `main` has **one commit** ("Initial Version of IWapp"), which contains most of M0 and part of M1.
-- **Three stacked PRs** are open and unmerged: #1 Circle above Sector, #2 leadership posts, #3 leader required. They're M2 hierarchy foundations, built early because ADR 0006 moved `org_unit`/`membership` into M0 for the seed.
-- **Uncommitted** (in the working tree on `chore/roadmap`, not part of the roadmap PR): `GET /users/:id`, changes to `errors.ts`, `policy.ts` and `deploy.yml`, and the draft `specs/features/admin-users.md` (list, search, detail and add user). They move to `feat/m0-admin-users` next; the draft must pass the §1 gate again first.
-- **This roadmap** is on `chore/roadmap` (commit `ebbead1`), pushed; its PR is not opened yet.
+- `main` holds the initial commit (most of M0, part of M1), **PR #4** (this roadmap, merged 2026-12-11) and **PR #1** (Circle above Sector, merged 2026-12-11).
+- **Staging** deployed both merges successfully: image build, migrations, Cloud Run, Pages, smoke tests. Migration 0003 is applied to the Neon `staging` branch and staging has been reseeded in the new shape. The CHECK is still `NOT VALID` until the contract migration. The first staging admin was inserted by hand ([`docs/deploy/staging.md`](../docs/deploy/staging.md) §10).
+- **Two stacked PRs** remain open: #2 leadership posts, #3 leader required. PR #2 still targets PR #1's merged branch (`fix/hierarchy-circle-above-sector`) and must be retargeted to `main` before review.
+- **The users work** (`GET /users/:id`, changes to `errors.ts`, `policy.ts` and `deploy.yml`, and a learning-log row) is saved on branch `rescue/users-work`, as the 12-07 stash commit `80186cc`. It's built on top of PR #3's commit, so only `80186cc^1..80186cc` is the users work. It moves to `feat/m0-admin-users` next.
+- **The draft** `specs/features/admin-users.md` is untracked in the working tree. It must pass the §1 gate again before A2.
 - Milestone order has drifted: work is labelled `m2` while M1 and parts of M0 are unfinished. §5 proposes how to get back on track.
 
 ## 3. Traceability by milestone (master spec §12)
@@ -47,27 +48,27 @@ Status legend:
 
 | Deliverable (master spec) | Status | Evidence / notes |
 | --- | --- | --- |
-| Repo scaffold (§11 layout) | ◐ | `apps/`, `packages/`, `db/`, `e2e/` exist. `infra/` and `observability/` don't (see M4 and Cross-cutting) |
+| Repo scaffold (§11 layout) | ✅ | Done for M0: `apps/`, `packages/`, `db/`, `e2e/`, `docs/`, `specs/` exist. **Deferred, by design:** `infra/` to M4 (⏸ ADR 0006 #4); `observability/` to M4 (E4); the generated OpenAPI client in `packages/shared` until a mobile client needs it. The last two are in §7 |
 | Docker Compose: Postgres 17 + Grafana LGTM | ✅ | `docker-compose.yml` |
-| CI (§11 `ci.yml`) | ◐ | Runs unit, integration and E2E. **Missing:** lint, typecheck, format, build, coverage gates, OpenAPI diff, dependency review, preview deploy |
-| CD to staging (§11 `deploy.yml`) | ◐ | Builds the image, migrates and deploys Cloud Run + Pages, then smoke tests. Infra created by hand (⏸ ADR 0006 #4). `deploy.yml` has uncommitted changes |
+| CI (§11 `ci.yml`) | ◐ | Runs unit, integration and E2E on every push. **Now (A1):** lint, typecheck, format, build, dependency review; rename the job "Start the remote VM" (it runs the tests); branch protection so `main` only merges with green CI. **Later (E4, M4):** coverage gates, OpenAPI diff (needs a committed `openapi.json`), preview deploys |
+| CD to staging (§11 `deploy.yml`) | ◐ | Builds the image, migrates and deploys Cloud Run + Pages, then smoke tests. Verified on the PR #4 and PR #1 merges (2026-12-11, all steps green). Infra created by hand (⏸ ADR 0006 #4). **Now:** remove the temporary `pipelines` trigger (the fix is in the users work on `rescue/users-work`, and lands with A0). **Later (E3, M4):** the production half of §11: manual approval, migrate prod, no-traffic revision, smoke test, traffic shift, Grafana deployment marker |
 | Observability wiring: API | ✅ | OTel auto-instrumentation, Pino with redaction, request hooks |
 | Observability wiring: browser (Faro) | ⏸ | Deferred to M1 (ADR 0006 #5) |
 | Google sign-in, sessions, refresh, logout, CSRF | ✅ | `modules/auth`, ADR 0010 |
 | Test identity provider (§10) | ✅ | `modules/auth/test-idp.ts` |
-| **Users and invites: API** | ◐ | `GET /users`, `POST /users` on main. `GET /users/:id` 🚧 uncommitted. The list doesn't meet the §7 cursor convention |
-| **Users and invites: Admin screen** (§7 "Admin: users") | 📝 | `specs/features/admin-users.md`. Placeholder `UsersPage` today |
+| **Users and invites: API** | ◐ | `GET /users`, `POST /users` on main. `GET /users/:id` 🚧 on `rescue/users-work` (not in a PR). The list doesn't meet the §7 cursor convention |
+| **Users and invites: Admin screen** (§7 "Admin: users") | 📝 | `specs/features/admin-users.md` (draft, untracked; needs re-verification). Placeholder `UsersPage` today |
 | **Disable user, revoking all sessions** (§6 line 229) | ⬜ | Not specified or built. See OPEN-7 in admin-users |
 | Policy engine skeleton, `authorize()`, `/me` capabilities | ✅ | `modules/policy`, ADR 0011 |
 | Permission matrix + endpoint coverage test | ✅ | `apps/api/test/permission-matrix.int.test.ts` |
-| Seed generator v1 | ✅ | `packages/seed` |
+| Seed generator v1 | ✅ | `packages/seed`. Builds Circle → Sector → BV (3 × 3 × 4 = 48 units) since PR #1 |
 
 ### M1 Members
 
 | Deliverable | Status | Evidence / notes |
 | --- | --- | --- |
-| Member list (scoped) and profile | ✅ | `GET /members`, `GET /members/:id`, ADR 0012 |
-| Member self-service: correct own contact details (journey 5) | ✅ | `PATCH /members/:id`, `If-Match`, audit; E2E covers journey 5 |
+| Member list (scoped) and profile | ◐ | **Built:** `GET /members` (admin all, leader by unit scope), `GET /members/:id`, ADR 0012; E2E checks a BV leader's scope. **Missing:** profile tabs for family, memberships, progress and history (§7 line 298); leaders seeing members of groups they lead, and members seeing immediate family (§6 line 235). These need groups and family (M2) and progress (M3) |
+| Member self-service: correct own contact details (journey 5) | ◐ | **Built:** `PATCH /members/:id` for own display name, locality, email and phone, with `If-Match` and audit; E2E covers "corrects own phone number". **Missing:** the rest of journey 5 (line 101), seeing own family and memberships; editing own personal fields (needs full `person` columns, B1) |
 | Full `person` columns (§5: initiated name, gender, DOB/birth year, hometown, workplace, kc_since_year, WhatsApp, notes, guardian) | ⬜ | M0 minimal `person` (ADR 0006 #2); expand-only migration |
 | Create a member (admin; leader → auto-added to their unit) | ⬜ | §6 Permissions |
 | Archive a member | ⬜ | §3 Members |
@@ -84,7 +85,7 @@ Status legend:
 
 | Deliverable | Status | Evidence / notes |
 | --- | --- | --- |
-| `org_unit` tree: Circle → Sector → BV, kind rules | 🔍 | PR #1, ADR 0013 |
+| `org_unit` tree: Circle → Sector → BV, kind rules | ✅ | PR #1 (merged 2026-12-11), ADR 0013, migration 0003. Staging reseeded in the new shape. **Follow-ups:** a contract migration `VALIDATE CONSTRAINT org_unit_parent_kind_rule`; fix the stale "sectors (parent NULL)" comment in `db/src/schema/hierarchy.ts` |
 | Leadership posts (Program Director, Supervising Preacher) | 🔍 | PR #2 |
 | Leader required, enforced at commit | 🔍 | PR #3, ADR 0014 |
 | Leader scopes (recursive CTE, per request) | ✅ | `hierarchy/repo.ts`, `plugins/actor-scope.ts` |
@@ -138,7 +139,7 @@ Status legend:
 | Permission matrix: every endpoint × 6 personas incl. field masking (§10) | ◐ | Coverage test exists; masking arrives with visibility |
 | Rate limits: 300/min API, 10/min sign-in (§6) | ✅ | |
 | Helmet, HSTS, CSP (§6) | ✅ | `plugins/security.ts` |
-| Contract test: OpenAPI diff in CI (§10) | ⬜ | |
+| Contract test: OpenAPI diff in CI (§10) | ⬜ | E4. Needs the generated `openapi.json` committed first |
 | Coverage gates: 85% domain/services, 75% web (§10) | ⬜ | |
 | E2E: all seven journeys, desktop + 360 px, axe (§10) | ◐ | Journey 5 only |
 | WCAG 2.1 AA, 360 px first (§7) | ◐ | Ongoing, per screen |
@@ -149,8 +150,8 @@ Status legend:
 
 | # | Increment | Closes | Depends on |
 | --- | --- | --- | --- |
-| **A0** | Review and merge PRs #1 → #2 → #3; move the uncommitted `GET /users/:id` work to its own branch | Housekeeping | — |
-| **A1** | CI: add lint, typecheck, format and build to `ci.yml` | M0 CI | — |
+| **A0** | Review and merge PRs #1 → #2 → #3; move the users work to its own branch. **Progress:** #1 ✅ merged; #2 needs retargeting to `main`; #3 waits on #2; the users work is safe on `rescue/users-work`, not yet on `feat/m0-admin-users` | Housekeeping | — |
+| **A1** | CI: add lint, typecheck, format, build and dependency review to `ci.yml`; rename the job; turn on branch protection for `main` requiring green CI (a GitHub setting the developer changes) | M0 CI | — |
 | **A2** | Admin → Users: list/search/detail/add (`specs/features/admin-users.md`, after its re-verification) | M0 users | A0 |
 | **A3** | Disable a user + revoke sessions; Admin → Users "Disable" | M0 users, §6 line 229 | A2 |
 | **A4** | `Idempotency-Key` middleware for POSTs | Cross-cutting | — |
@@ -176,7 +177,7 @@ Status legend:
 | **E1** | CSV import with dry run | M4 | B3 |
 | **E2** | Privacy notice + erasure | M4 | B4, Q5 |
 | **E3** | Production pipeline, nightly backups, restore drill, OpenTofu | M4 | Q4 |
-| **E4** | Dashboards/alerts as code, runbooks; contract and coverage gates in CI | M4 / §9–10 | — |
+| **E4** | Dashboards/alerts as code (`observability/`), runbooks; commit `openapi.json` + OpenAPI diff, coverage gates and preview deploys in CI | M4 / §9–11 | — |
 | **E5** | A11y/perf pass, remaining E2E journeys, UAT, go-live | M4 | all, Q6 |
 
 **An alternative I'd reject:** carrying on with M2 hierarchy (C1) now because PRs #1–#3 build momentum there. It leaves the admin unable to manage or revoke access (A2–A3), and it postpones consent (B4), which every later screen has to respect. Retrofitting masking across finished screens costs more than building it first.
@@ -201,6 +202,8 @@ Status legend:
 | `org_unit` and `membership` built in M0 instead of M2 | ADR 0006 #1 |
 | Minimal `person` in M0 | ADR 0006 #2 |
 | Infra by hand until M4 | ADR 0006 #4 |
+| `observability/` (dashboards and alerts as code) deferred to M4 (E4); only the wiring is in M0 | **No ADR yet** |
+| Generated OpenAPI client in `packages/shared` deferred until a mobile client needs it; the web app shares the Zod schemas directly | **No ADR yet** |
 | Faro moved to M1 | ADR 0006 #5 |
 | Circle above Sector (spec amended) | ADR 0013 |
 | Module named `users`; the master spec §4 says `admin` | **No ADR yet** |
