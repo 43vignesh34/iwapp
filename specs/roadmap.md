@@ -1,7 +1,7 @@
 # IWApp MVP roadmap and traceability
 
 - **Status:** Accepted 2026-12-06 (sequence in §5 approved). The gate in §1 applies to every scope or spec change.
-- **Date:** 2026-12-06. **Last reconciled:** 2026-12-12 (M0 rows, §2, A0, PR #1's row)
+- **Date:** 2026-12-06. **Last reconciled:** 2026-12-13 (A1 done; M0 CI row, §2, §7)
 - **Source of truth:** `specs/IWApp_MVP_Technical_Spec.md` (the "master spec"; §n and line numbers refer to it)
 - **Evidence base:** `main` at `92de8a7` (PRs #1 and #4 merged), open PRs #2–#3, branch `rescue/users-work`, ADRs 0001–0013 on `main` (0014 is in PR #3), and the staging deploy runs of 2026-12-11
 
@@ -35,7 +35,7 @@ Status legend:
 
 ## 2. Where we are today (snapshot)
 
-- `main` holds the initial commit (most of M0, part of M1), **PR #4** (this roadmap, merged 2026-12-11) and **PR #1** (Circle above Sector, merged 2026-12-11).
+- `main` holds the initial commit (most of M0, part of M1), **PR #4** (this roadmap, merged 2026-12-11), **PR #1** (Circle above Sector, merged 2026-12-11), **PR #5** (roadmap reconcile, merged 2026-12-13) and **PR #7** (A1 CI checks, merged 2026-12-13). `main` is now protected: every change needs a PR with green "Test" and "Dependency review".
 - **Staging** deployed both merges successfully: image build, migrations, Cloud Run, Pages, smoke tests. Migration 0003 is applied to the Neon `staging` branch and staging has been reseeded in the new shape. The CHECK is still `NOT VALID` until the contract migration. The first staging admin was inserted by hand ([`docs/deploy/staging.md`](../docs/deploy/staging.md) §10).
 - **Two stacked PRs** remain open: #2 leadership posts, #3 leader required. PR #2 still targets PR #1's merged branch (`fix/hierarchy-circle-above-sector`) and must be retargeted to `main` before review.
 - **The users work** (`GET /users/:id`, changes to `errors.ts`, `policy.ts` and `deploy.yml`, and a learning-log row) is saved on branch `rescue/users-work`, as the 12-07 stash commit `80186cc`. It's built on top of PR #3's commit, so only `80186cc^1..80186cc` is the users work. It moves to `feat/m0-admin-users` next.
@@ -50,7 +50,7 @@ Status legend:
 | --- | --- | --- |
 | Repo scaffold (§11 layout) | ✅ | Done for M0: `apps/`, `packages/`, `db/`, `e2e/`, `docs/`, `specs/` exist. **Deferred, by design:** `infra/` to M4 (⏸ ADR 0006 #4); `observability/` to M4 (E4); the generated OpenAPI client in `packages/shared` until a mobile client needs it. The last two are in §7 |
 | Docker Compose: Postgres 17 + Grafana LGTM | ✅ | `docker-compose.yml` |
-| CI (§11 `ci.yml`) | ◐ | Runs unit, integration and E2E on every push. **Now (A1):** lint, typecheck, format, build, dependency review; rename the job "Start the remote VM" (it runs the tests); branch protection so `main` only merges with green CI. **Later (E4, M4):** coverage gates, OpenAPI diff (needs a committed `openapi.json`), preview deploys |
+| CI (§11 `ci.yml`) | ◐ | **A1 done (PR #7, merged 2026-12-13):** on pull requests and pushes to `main`, job "Test" runs format check, lint, typecheck, then unit, integration and E2E; job "Dependency review" runs on PRs. Proven to fail on an unformatted file. `main` is protected: PR required, "Test" and "Dependency review" must pass, no admin bypass. No separate build step (§7). **Later (E4, M4):** coverage gates, OpenAPI diff (needs a committed `openapi.json`), preview deploys |
 | CD to staging (§11 `deploy.yml`) | ◐ | Builds the image, migrates and deploys Cloud Run + Pages, then smoke tests. Verified on the PR #4 and PR #1 merges (2026-12-11, all steps green). Infra created by hand (⏸ ADR 0006 #4). **Now:** remove the temporary `pipelines` trigger (the fix is in the users work on `rescue/users-work`, and lands with A0). **Later (E3, M4):** the production half of §11: manual approval, migrate prod, no-traffic revision, smoke test, traffic shift, Grafana deployment marker |
 | Observability wiring: API | ✅ | OTel auto-instrumentation, Pino with redaction, request hooks |
 | Observability wiring: browser (Faro) | ⏸ | Deferred to M1 (ADR 0006 #5) |
@@ -151,7 +151,7 @@ Status legend:
 | # | Increment | Closes | Depends on |
 | --- | --- | --- | --- |
 | **A0** | Review and merge PRs #1 → #2 → #3; move the users work to its own branch. **Progress:** #1 ✅ merged; #2 needs retargeting to `main`; #3 waits on #2; the users work is safe on `rescue/users-work`, not yet on `feat/m0-admin-users` | Housekeeping | — |
-| **A1** | CI: add lint, typecheck, format, build and dependency review to `ci.yml`; rename the job; turn on branch protection for `main` requiring green CI (a GitHub setting the developer changes) | M0 CI | — |
+| **A1** | CI: add lint, typecheck, format and dependency review to `ci.yml`; rename the job; turn on branch protection for `main` requiring green CI (a GitHub setting the developer changes). **Progress:** ✅ done (PR #7 merged 2026-12-13; branch protection on, admins included) | M0 CI | — |
 | **A2** | Admin → Users: list/search/detail/add (`specs/features/admin-users.md`, after its re-verification) | M0 users | A0 |
 | **A3** | Disable a user + revoke sessions; Admin → Users "Disable" | M0 users, §6 line 229 | A2 |
 | **A4** | `Idempotency-Key` middleware for POSTs | Cross-cutting | — |
@@ -204,6 +204,7 @@ Status legend:
 | Infra by hand until M4 | ADR 0006 #4 |
 | `observability/` (dashboards and alerts as code) deferred to M4 (E4); only the wiring is in M0 | **No ADR yet** |
 | Generated OpenAPI client in `packages/shared` deferred until a mobile client needs it; the web app shares the Zod schemas directly | **No ADR yet** |
+| CI has no separate build step (§11 lists build). Turbo builds the shared packages before every task (`^build`), E2E builds the web bundle, typecheck covers the API, and the deploy's Docker build compiles the API after merge | **No ADR yet** (decided in PR #7) |
 | Faro moved to M1 | ADR 0006 #5 |
 | Circle above Sector (spec amended) | ADR 0013 |
 | Module named `users`; the master spec §4 says `admin` | **No ADR yet** |
