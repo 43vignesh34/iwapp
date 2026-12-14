@@ -3,6 +3,9 @@
 IWApp is the congregation management app for ISKCON Whitefield: members, the Sector → Circle → Bhakti Vriksha hierarchy, groups and services, Gita course attendance, spiritual progress and family links.
 
 - **Source of truth:** `specs/IWApp_MVP_Technical_Spec.md`. Requirements: `docs/PRD_ ISKCON Congregation Database.docx`.
+- **Roadmap:** `specs/roadmap.md` traces every master-spec requirement to its status and sets the build order.
+  - Before drafting a feature spec, changing scope or amending a spec, run the verification gate in roadmap §1. It starts with a full read of the master spec; a keyword search doesn't count.
+  - Every PR that builds or changes a deliverable updates its roadmap row.
 - If the spec is silent, ambiguous or contradicts itself, stop and ask. Don't guess. Record every decision we take as an ADR (see below).
 
 ## Fixed stack (don't substitute without an ADR)
