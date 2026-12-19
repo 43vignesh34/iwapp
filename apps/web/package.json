@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/noto-serif": "^5.3.1",
     "@iwapp/shared": "workspace:*",
     "@mantine/core": "^9.8.0",
     "@mantine/hooks": "^9.8.0",
