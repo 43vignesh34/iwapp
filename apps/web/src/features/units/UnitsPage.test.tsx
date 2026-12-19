@@ -64,6 +64,9 @@ describe('the Units screen', () => {
     const circles = await screen.findByRole('tab', { name: /Circles/ });
     expect(circles).toHaveAttribute('aria-selected', 'true');
     expect(within(circles).getByText('1')).toBeInTheDocument();
+    // Two-digit counts must show in full (the old `circle` badge clipped them).
+    const bvBadge = within(screen.getByRole('tab', { name: /Bhakti Vrikshas/ })).getByText('2');
+    expect(bvBadge.closest('[class*="Badge-root"]')).not.toHaveAttribute('data-circle');
     expect(screen.getByRole('rowheader', { name: 'Circle 1' })).toBeInTheDocument();
     expect(screen.queryByRole('rowheader', { name: 'Dwarka Bhakti Vriksha' })).toBeNull();
 
