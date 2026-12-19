@@ -22,7 +22,14 @@ export interface PersonResource {
   unitIds: readonly string[];
 }
 
-export type Action = 'member.list' | 'member.read' | 'member.update' | 'user.list' | 'user.invite';
+export type Action =
+  | 'member.list'
+  | 'member.read'
+  | 'member.update'
+  | 'unit.list'
+  | 'unit.members'
+  | 'user.list'
+  | 'user.invite';
 
 type Rule = (actor: PolicyActor, resource: PersonResource | undefined) => boolean;
 
@@ -41,9 +48,14 @@ const RULES: Partial<Record<Action, Rule>> = {
   'member.list': (actor) => isLeader(actor),
   // Everyone sees their own profile; leaders see members in their scope.
   'member.read': (actor, resource) => isSelf(actor, resource) || inScope(actor, resource),
-  // Members correct their own contact and personal fields. Leaders editing members' contact details is open
-  // question Q2, so it stays denied (admin-only) until Q2 is answered.
-  'member.update': (actor, resource) => isSelf(actor, resource),
+  // Members correct their own fields; leaders edit anyone in their scope, the same scope they can
+  // see (Q2, answered in ADR 0015). A BV leader therefore edits only their own BV's members.
+  'member.update': (actor, resource) => isSelf(actor, resource) || inScope(actor, resource),
+  // Everyone signed in sees the whole tree, and the names of every unit's members (ADR 0015).
+  // Safe for everyone only because those responses carry basic details: no contact or
+  // personal fields. Anything more goes through member.read, which stays scoped.
+  'unit.list': () => true,
+  'unit.members': () => true,
   // 'user.list' and 'user.invite': no rule, so admin-only.
 };
 
@@ -57,6 +69,7 @@ export function authorize(actor: PolicyActor, action: Action, resource?: PersonR
 export function capabilitiesFor(actor: PolicyActor): Capability[] {
   const caps: Capability[] = ['profile.view'];
   if (authorize(actor, 'member.list')) caps.push('members.view');
+  if (authorize(actor, 'unit.list')) caps.push('units.view');
   if (actor.isAdmin) caps.push('members.create', 'users.manage', 'audit.view');
   return caps;
 }

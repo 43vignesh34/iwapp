@@ -1,6 +1,6 @@
 # IWApp MVP Technical Specification
 
-ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
+ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) and 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
 > The shared Claude doc is the master copy; this file is the snapshot Claude Code builds from.
 
 ## 1. Summary and decisions for approval
@@ -45,7 +45,7 @@ The PRD's data model and MVP list are clear enough to build. Your answers on 7 N
 
 - **A4.** Members without a Google account still have profiles; they just don't sign in.
 
-- **A5.** Members see only their own profile and family in the MVP. There is no member-facing directory, per PRD §3.
+- **A5.** Members see only their own profile and family in the MVP. There is no member-facing directory, per PRD §3. **Amended 19 Dec (ADR 0015):** every signed-in user may also see the unit tree and each unit's members' display names and roles. Contact and personal fields stay hidden, and there is no member-facing search.
 
 - **A6.** Spiritual progress is recorded periodically (for example monthly) by the member or their leader.
 
@@ -63,9 +63,9 @@ The PRD's data model and MVP list are clear enough to build. Your answers on 7 N
 
 - **Q1.** Does “Number of Bhakti Steps conducted” mean sessions a leader has run, or the step level a member has reached (for example Shraddhavan, Krishna Sevaka)? The spec makes progress indicators configurable either way.
 
-- **Q2.** Should a member's leader be able to edit that member's contact details, or only their spiritual progress and memberships?
+- **Q2.** Should a member's leader be able to edit that member's contact details, or only their spiritual progress and memberships? **Answered 19 Dec (ADR 0015):** leaders may edit all profile fields of members in their scope.
 
-- **Q3.** Can a person be in more than one Bhakti Vriksha at a time? The default assumes one active BV, with any number of other groups.
+- **Q3.** Can a person be in more than one Bhakti Vriksha at a time? The default assumes one active BV, with any number of other groups. **Answered 19 Dec (ADR 0015):** no, one active BV per person.
 
 - **Q4.** Which domain will the app use, for example `app.iskconwhitefield.org`, and who manages its DNS?
 
@@ -232,10 +232,11 @@ Access is denied unless a rule allows it. Each rule combines a role, a scope and
 
 | Capability                                       | Admin                               | Leader (own scope)                                                   | Member (self)                      |
 |--------------------------------------------------|-------------------------------------|----------------------------------------------------------------------|------------------------------------|
+| View the unit tree, and each unit's members' names and roles (ADR 0015) | All              | All                                                                  | All                                |
 | View member list and profiles                    | All                                 | Members of the units and groups they lead, and every unit below them | Own profile and immediate family   |
 | See contact and personal fields                  | Yes (unless the member set private) | If the member's visibility is “leaders”                              | Own                                |
 | Create a member                                  | Yes                                 | Yes, auto-added to the leader's unit                                 | No                                 |
-| Edit profile fields                              | Yes                                 | Progress and memberships; contact details per Q2                     | Own contact and personal fields    |
+| Edit profile fields                              | Yes                                 | All fields, for members in scope (Q2, ADR 0015)                      | Own contact and personal fields    |
 | Manage hierarchy and groups                      | Yes                                 | Groups they own (add or remove members, sessions, attendance)        | No                                 |
 | Record progress and attendance                   | Yes                                 | In scope                                                             | Own progress (if enabled)          |
 | Family links                                     | Yes                                 | In scope                                                             | Request a link (an admin approves) |

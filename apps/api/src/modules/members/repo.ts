@@ -67,6 +67,23 @@ export async function listMembers(db: DbOrTx, filter: ListFilter) {
       locality: person.locality,
       status: person.status,
       bhaktiVriksha: activeBv.name,
+      // A correlated subquery: runs per row, but only for the ≤ 101 rows of this page.
+      leads: sql<{
+        name: string;
+        kind: 'circle' | 'sector' | 'bhakti_vriksha';
+        role: 'leader' | 'co_leader';
+      } | null>`(
+        select json_build_object('name', u.name, 'kind', u.kind, 'role', m.role)
+        from ${membership} m
+        join ${orgUnit} u on u.id = m.unit_id
+        where m.person_id = ${person.id}
+          and m.end_date is null
+          and m.role in ('leader', 'co_leader')
+        order by case u.kind when 'circle' then 0 when 'sector' then 1 else 2 end,
+                 case m.role when 'leader' then 0 else 1 end,
+                 u.name
+        limit 1
+      )`,
     })
     .from(person)
     .leftJoin(activeBv, eq(activeBv.personId, person.id))
