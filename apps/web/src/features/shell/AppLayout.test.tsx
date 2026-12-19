@@ -2,6 +2,7 @@ import { createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../../App';
+import { brand } from '../../brand/brand';
 import { handlers, meAs, server } from '../../test/msw';
 
 function renderAt(path: string) {
@@ -43,6 +44,16 @@ describe('the app shell', () => {
         .getAllByRole('link')
         .map((a) => a.textContent),
     ).toEqual(['My profile', 'Members', 'Users']);
+  });
+
+  it('shows the ISKCON Whitefield banner and footer, with names from brand.ts', async () => {
+    server.use(handlers.me(meAs(['profile.view'])), handlers.member());
+    renderAt('/profile');
+    const header = await screen.findByRole('banner');
+    expect(within(header).getByText(brand.appName)).toBeInTheDocument();
+    expect(within(header).getByRole('img', { name: brand.images.logo.alt })).toBeInTheDocument();
+    expect(within(header).getByText(brand.mantra)).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(brand.founderLineShort);
   });
 
   it('a member who types /members into the address bar is sent to their profile', async () => {

@@ -143,6 +143,7 @@ Status legend:
 | Coverage gates: 85% domain/services, 75% web (§10) | ⬜ | |
 | E2E: all seven journeys, desktop + 360 px, axe (§10) | ◐ | Journey 5 only |
 | WCAG 2.1 AA, 360 px first (§7) | ◐ | Ongoing, per screen |
+| Look and feel: devotional palette; the temple supplies logo and colours (§7) | ◐ | **Staging branding** (`feat/brand-iskcon-look`, ADR 0014): temple maroon/coral, Noto Serif headings, mantra strip, logo, darśana photo on sign-in, Founder-Ācārya footer; swap contract in `apps/web/public/brand/README.md`. **Pending:** the temple's original files (SVG logo, photo) for production |
 
 ## 5. Proposed sequence
 

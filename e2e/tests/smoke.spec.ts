@@ -3,7 +3,7 @@ import { expectAccessible, openMenu, signInAs } from './helpers.ts';
 
 test('the sign-in page loads and is accessible', async ({ page }) => {
   await page.goto('/sign-in');
-  await expect(page.getByRole('heading', { name: 'IWApp' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Congregation Portal' })).toBeVisible();
   await expectAccessible(page);
 });
 

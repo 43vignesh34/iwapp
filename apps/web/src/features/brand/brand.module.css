@@ -1,0 +1,109 @@
+/* Brand chrome: plain CSS, no images except the logo and (sign-in only) the photo + watermark. */
+
+.mantra {
+  margin: 0;
+  padding: 4px 12px;
+  background: var(--mantine-color-maroon-8);
+  color: var(--mantine-color-white);
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  /* One line at 360 px: cut with an ellipsis rather than wrap. No animation (motion-sensitive users). */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bar {
+  border-bottom: 3px solid var(--mantine-color-coral-5);
+  background: var(--mantine-color-white);
+}
+
+.footer {
+  margin-top: var(--mantine-spacing-xl);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-top: 1px solid var(--mantine-color-gray-3);
+  text-align: center;
+}
+
+/* ---------- sign-in page ---------- */
+
+.page {
+  background: var(--iw-page-bg);
+}
+
+.signInPage {
+  min-height: 100dvh;
+  background: var(--iw-page-bg);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Phone: photo on top, card below. From "sm" (48em = 768 px): photo on the left, card on the right. */
+.split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr; /* photo row = photo height; the card row takes the rest */
+}
+
+@media (min-width: 48em) {
+  .split {
+    grid-template-columns: minmax(280px, 34%) 1fr;
+    grid-template-rows: 1fr;
+  }
+}
+
+/* For Darshan.tsx: a wide strip on phones, the full height of the page beside the card on desktop. */
+.darshan {
+  display: block;
+  margin: 0;
+  border-bottom: 3px solid var(--mantine-color-coral-5);
+}
+
+.darshan img {
+  display: block;
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+  object-position: 70% 20%;
+}
+
+@media (min-width: 48em) {
+  .darshan {
+    border-bottom: 0;
+    border-right: 3px solid var(--mantine-color-coral-5);
+  }
+  .darshan img {
+    height: 100%;
+    object-position: center top;
+  }
+}
+
+.cardArea {
+  grid-column: -2 / -1; /* always the last column, even if the photo is missing */
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: var(--mantine-spacing-lg) var(--mantine-spacing-md);
+  overflow: hidden;
+}
+
+/* The faint lotus. --watermark is set from brand.ts, so the image path lives in one place. */
+.cardArea::before {
+  content: '';
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--watermark) center / contain no-repeat;
+  opacity: 0.07;
+  pointer-events: none;
+}
+
+.card {
+  position: relative; /* above the watermark */
+}
