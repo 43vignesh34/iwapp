@@ -10,7 +10,7 @@
  *   leaderOutOfScope  other-leader@   leads Srirangam BV (Circle 2), so Dwarka is out of scope
  *   admin             admin@
  */
-import { appUser, person } from '@iwapp/db';
+import { appUser, orgUnit, person } from '@iwapp/db';
 import { TEST_USERS } from '@iwapp/seed';
 import { eq, notInArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -30,6 +30,8 @@ const EMAIL: Record<Exclude<Persona, 'anonymous'>, string> = {
 interface Fixtures {
   /** The person behind member@ (in Dwarka): the "target" for member endpoints from S7 on. */
   dwarkaMemberId: string;
+  /** Dwarka Bhakti Vriksha's unit id. */
+  dwarkaUnitId: string;
   /** Returns a different person without a login each call (for invites). */
   nextPersonWithoutLogin: () => string;
   /** The person's current version, for If-Match (it changes as rows succeed). */
@@ -108,8 +110,22 @@ export const MATRIX: MatrixRow[] = [
     url: (fx) => `/api/v1/members/${fx.dwarkaMemberId}`,
     body: () => ({ locality: `Matrix ${crypto.randomUUID().slice(0, 8)}` }),
     headers: async (fx) => ({ 'if-match': `"${String(await fx.versionOf(fx.dwarkaMemberId))}"` }),
-    // Self and admins only: leaders editing contact details waits on open question Q2.
-    expect: { anonymous: 401, member: 200, leaderInScope: 403, leaderOutOfScope: 403, admin: 200 },
+    // Self, leaders in scope (Q2, ADR 0015) and admins.
+    expect: { anonymous: 401, member: 200, leaderInScope: 200, leaderOutOfScope: 403, admin: 200 },
+  },
+  {
+    method: 'GET',
+    route: '/api/v1/units',
+    url: () => '/api/v1/units',
+    // Everyone signed in sees the whole tree (ADR 0015).
+    expect: ALL_SIGNED_IN(200),
+  },
+  {
+    method: 'GET',
+    route: '/api/v1/units/{id}/members',
+    url: (fx) => `/api/v1/units/${fx.dwarkaUnitId}/members`,
+    // Everyone signed in, even a leader of another BV: basic details only (ADR 0015).
+    expect: ALL_SIGNED_IN(200),
   },
 ];
 
@@ -130,9 +146,14 @@ beforeAll(async () => {
     .from(person)
     .where(notInArray(person.id, withLogin))
     .limit(50);
+  const [dwarka] = await ctx.database.db
+    .select({ id: orgUnit.id })
+    .from(orgUnit)
+    .where(eq(orgUnit.name, 'Dwarka Bhakti Vriksha'));
   let next = 0;
   fx = {
     dwarkaMemberId: member?.personId ?? '',
+    dwarkaUnitId: dwarka?.id ?? '',
     nextPersonWithoutLogin: () => spare[next++]?.id ?? '',
     versionOf: async (personId) => {
       const [row] = await ctx.database.db

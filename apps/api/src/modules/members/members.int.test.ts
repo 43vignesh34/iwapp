@@ -72,6 +72,27 @@ describe('GET /api/v1/members', () => {
     expect(ids.length).toBeGreaterThan(items.items.length);
   });
 
+  it('shows what a leader leads, even when they are in no BV', async () => {
+    const [circleLeader] = (
+      await get('admin', '/api/v1/members?q=Test%20Circle%20Leader')
+    ).json<MemberListResponse>().items;
+    expect(circleLeader).toMatchObject({
+      bhaktiVriksha: null,
+      leads: { name: 'Circle 1', kind: 'circle', role: 'leader' },
+    });
+    const [bvLeader] = (
+      await get('admin', '/api/v1/members?q=Test%20BV%20Leader')
+    ).json<MemberListResponse>().items;
+    expect(bvLeader).toMatchObject({
+      bhaktiVriksha: 'Dwarka Bhakti Vriksha',
+      leads: { name: 'Dwarka Bhakti Vriksha', kind: 'bhakti_vriksha', role: 'leader' },
+    });
+    const [plain] = (
+      await get('admin', '/api/v1/members?q=Test%20Member')
+    ).json<MemberListResponse>().items;
+    expect(plain?.leads).toBeNull();
+  });
+
   it('list rows carry no contact details (data minimisation)', async () => {
     const body = (await get('admin', '/api/v1/members?limit=5')).body;
     expect(body).not.toMatch(/phone|email|@example\.com|\+91/);

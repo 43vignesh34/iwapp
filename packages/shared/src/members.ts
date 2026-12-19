@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UnitKindSchema } from './units.ts';
 
 export const PersonStatusSchema = z.enum(['active', 'inactive', 'moved', 'deceased', 'archived']);
 
@@ -12,6 +13,15 @@ export const MemberSummarySchema = z.object({
   status: PersonStatusSchema,
   /** The person's current Bhakti Vriksha, if any. */
   bhaktiVriksha: z.string().nullable(),
+  /** The highest unit they currently lead (circle > sector > BV; leader before co-leader), if
+   *  any. Lets the list show a Circle-Servant who belongs to no BV. */
+  leads: z
+    .object({
+      name: z.string(),
+      kind: UnitKindSchema,
+      role: z.enum(['leader', 'co_leader']),
+    })
+    .nullable(),
 });
 export type MemberSummary = z.infer<typeof MemberSummarySchema>;
 
@@ -51,7 +61,8 @@ export const MemberDetailSchema = z.object({
 export type MemberDetail = z.infer<typeof MemberDetailSchema>;
 
 /**
- * PATCH /api/v1/members/{id}: the fields a member may correct on their own profile (spec §6).
+ * PATCH /api/v1/members/{id}: the fields a member may correct on their own profile, or a leader
+ * on the profile of anyone in their scope (spec §6, Q2 answered in ADR 0015).
  * Send only what changed. `null` clears an optional field. The phone number may be typed any
  * common Indian way ("98765 43210", "+91 98765-43210"); the API normalises it to E.164.
  */

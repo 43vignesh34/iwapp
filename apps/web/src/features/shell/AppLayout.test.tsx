@@ -16,24 +16,32 @@ describe('the app shell', () => {
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('builds the menu from /me capabilities: a member gets only "My profile"', async () => {
-    server.use(handlers.me(meAs(['profile.view'])), handlers.member());
+  it('builds the menu from /me capabilities: a member gets "My profile" and "Units"', async () => {
+    server.use(handlers.me(meAs(['profile.view', 'units.view'])), handlers.member());
     renderAt('/profile');
     const nav = await screen.findByRole('navigation', { name: 'Main' });
     expect(
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['My profile']);
+    ).toEqual(['My profile', 'Units']);
     expect(await screen.findByRole('heading', { name: 'Asha' })).toBeInTheDocument();
   });
 
   it('an admin gets Members and Users too', async () => {
     server.use(
       handlers.me(
-        meAs(['profile.view', 'members.view', 'members.create', 'users.manage', 'audit.view'], {
-          isAdmin: true,
-        }),
+        meAs(
+          [
+            'profile.view',
+            'members.view',
+            'units.view',
+            'members.create',
+            'users.manage',
+            'audit.view',
+          ],
+          { isAdmin: true },
+        ),
       ),
       handlers.member(),
     );
@@ -43,7 +51,7 @@ describe('the app shell', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['My profile', 'Members', 'Users']);
+    ).toEqual(['My profile', 'Members', 'Units', 'Users']);
   });
 
   it('shows the ISKCON Whitefield banner and footer, with names from brand.ts', async () => {
