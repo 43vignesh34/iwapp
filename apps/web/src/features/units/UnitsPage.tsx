@@ -93,7 +93,8 @@ export function UnitsPage() {
                 key={info.kind}
                 value={info.kind}
                 rightSection={
-                  <Badge size="sm" variant="light" circle>
+                  // No `circle`: it fixes the width to one character, which cut "36" short.
+                  <Badge size="sm" variant="light">
                     {units.data.items.filter((u) => u.kind === info.kind).length}
                   </Badge>
                 }
