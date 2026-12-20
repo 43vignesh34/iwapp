@@ -42,6 +42,8 @@ interface Fixtures {
   dwarkaMemberId: string;
   /** Dwarka Bhakti Vriksha's unit id. */
   dwarkaUnitId: string;
+  /** member@'s app_user id (a login, not a person). */
+  memberUserId: string;
   /** Returns a different person without a login each call (for invites). */
   nextPersonWithoutLogin: () => string;
   /** The person's current version, for If-Match (it changes as rows succeed). */
@@ -102,6 +104,13 @@ export const MATRIX: MatrixRow[] = [
       personId: fx.nextPersonWithoutLogin(),
     }),
     expect: ADMIN_ONLY(201),
+  },
+  {
+    method: 'GET',
+    route: '/api/v1/users/{id}',
+    url: (fx) => `/api/v1/users/${fx.memberUserId}`,
+    // One login's details: admin-only, even for the Supervising Preacher (spec §6 "manage users").
+    expect: ADMIN_ONLY(200),
   },
   {
     method: 'GET',
@@ -189,6 +198,7 @@ beforeAll(async () => {
   fx = {
     dwarkaMemberId: member?.personId ?? '',
     dwarkaUnitId: dwarka?.id ?? '',
+    memberUserId: member?.id ?? '',
     nextPersonWithoutLogin: () => spare[next++]?.id ?? '',
     versionOf: async (personId) => {
       const [row] = await ctx.database.db

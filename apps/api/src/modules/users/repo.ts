@@ -25,3 +25,8 @@ export async function insertInvite(
 export async function listUsers(db: DbOrTx) {
   return db.select().from(appUser).orderBy(asc(appUser.email)).limit(500);
 }
+
+export async function getUserById(db: DbOrTx, id: string) {
+  const [row] = await db.select().from(appUser).where(eq(appUser.id, id)).limit(1);
+  return row;
+}

@@ -61,7 +61,7 @@ Status legend:
 | Observability wiring: browser (Faro) | ⏸ | Deferred to M1 (ADR 0006 #5) |
 | Google sign-in, sessions, refresh, logout, CSRF | ✅ | `modules/auth`, ADR 0010 |
 | Test identity provider (§10) | ✅ | `modules/auth/test-idp.ts` |
-| **Users and invites: API** | ◐ | `GET /users`, `POST /users` on main. `GET /users/:id` 🚧 on `rescue/users-work` (not in a PR). The list doesn't meet the §7 cursor convention |
+| **Users and invites: API** | ◐ | `GET /users`, `POST /users`, `GET /users/:id` (admin-only, `user.view`; moved from `rescue/users-work`, with matrix rows and tests). **Missing:** the list doesn't meet the §7 cursor convention; search (A2) |
 | **Users and invites: Admin screen** (§7 "Admin: users") | 📝 | `specs/features/admin-users.md` (draft, untracked; needs re-verification). Placeholder `UsersPage` today |
 | **Disable user, revoking all sessions** (§6 line 229) | ⬜ | Not specified or built. See OPEN-7 in admin-users |
 | Policy engine skeleton, `authorize()`, `/me` capabilities | ✅ | `modules/policy`, ADR 0011 |

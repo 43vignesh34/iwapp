@@ -2,7 +2,7 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../errors.ts';
 import { InviteUserBodySchema, UserSchema } from './schemas.ts';
-import { inviteUser, listUsers } from './service.ts';
+import { getUser, inviteUser, listUsers } from './service.ts';
 
 /** /api/v1/users: admin user management. Every rule lives in the service via authorize(). */
 export const usersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
@@ -33,6 +33,18 @@ export const usersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
       const user = await inviteUser(app.db, ctxOf(request), request.body);
       return reply.code(201).send(user);
     },
+  );
+
+  app.get(
+    '/users/:id',
+    {
+      schema: {
+        tags: ['users'],
+        params: z.object({ id: z.uuid() }),
+        response: { 200: UserSchema },
+      },
+    },
+    async (request) => getUser(app.db, ctxOf(request), request.params.id),
   );
 
   done();
