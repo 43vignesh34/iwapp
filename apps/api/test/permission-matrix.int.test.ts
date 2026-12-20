@@ -11,9 +11,9 @@
  *   postHolder        preacher@       the Supervising Preacher (ADR 0013): a leader over the whole tree
  *   admin             admin@
  */
-import { appUser, orgUnit, person } from '@iwapp/db';
+import { appUser, membership, orgUnit, person } from '@iwapp/db';
 import { TEST_USERS } from '@iwapp/seed';
-import { eq, notInArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seededApp } from './app.ts';
 import { signIn, withSession, type CookieJar } from './session.ts';
@@ -44,8 +44,8 @@ interface Fixtures {
   dwarkaUnitId: string;
   /** member@'s app_user id (a login, not a person). */
   memberUserId: string;
-  /** Returns a different person without a login each call (for invites). */
-  nextPersonWithoutLogin: () => string;
+  /** Returns a different Dwarka member without a login each call (for adding logins). */
+  nextDwarkaPersonWithoutLogin: () => string;
   /** The person's current version, for If-Match (it changes as rows succeed). */
   versionOf: (personId: string) => Promise<number>;
 }
@@ -68,14 +68,6 @@ const ALL_SIGNED_IN = (status: number, anonymous = 401): Record<Persona, number>
   postHolder: status,
   admin: status,
 });
-const ADMIN_ONLY = (status: number): Record<Persona, number> => ({
-  anonymous: 401,
-  member: 403,
-  leaderInScope: 403,
-  leaderOutOfScope: 403,
-  postHolder: 403,
-  admin: status,
-});
 
 export const MATRIX: MatrixRow[] = [
   { method: 'GET', route: '/api/v1/me', url: () => '/api/v1/me', expect: ALL_SIGNED_IN(200) },
@@ -94,23 +86,30 @@ export const MATRIX: MatrixRow[] = [
     url: () => '/api/v1/auth/logout',
     expect: ALL_SIGNED_IN(204),
   },
-  { method: 'GET', route: '/api/v1/users', url: () => '/api/v1/users', expect: ADMIN_ONLY(200) },
+  {
+    method: 'GET',
+    route: '/api/v1/users',
+    url: () => '/api/v1/users',
+    // Leaders list logins in their own scope (ADR 0017); out-of-scope leaders get their own.
+    expect: { ...ALL_SIGNED_IN(200), member: 403 },
+  },
   {
     method: 'POST',
     route: '/api/v1/users',
     url: () => '/api/v1/users',
+    // A Dwarka person with no login: in scope for Dwarka's leader and the Supervising Preacher.
     body: (fx) => ({
       email: `invite-${crypto.randomUUID()}@example.com`,
-      personId: fx.nextPersonWithoutLogin(),
+      personId: fx.nextDwarkaPersonWithoutLogin(),
     }),
-    expect: ADMIN_ONLY(201),
+    expect: { ...ALL_SIGNED_IN(201), member: 403, leaderOutOfScope: 403 },
   },
   {
     method: 'GET',
     route: '/api/v1/users/{id}',
     url: (fx) => `/api/v1/users/${fx.memberUserId}`,
-    // One login's details: admin-only, even for the Supervising Preacher (spec §6 "manage users").
-    expect: ADMIN_ONLY(200),
+    // member@'s login, in Dwarka. Members never see logins, not even their own.
+    expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
   },
   {
     method: 'GET',
@@ -184,22 +183,33 @@ beforeAll(async () => {
     .select()
     .from(appUser)
     .where(eq(appUser.email, TEST_USERS.member.email));
-  const withLogin = ctx.database.db.select({ id: appUser.personId }).from(appUser);
-  const spare = await ctx.database.db
-    .select({ id: person.id })
-    .from(person)
-    .where(notInArray(person.id, withLogin))
-    .limit(50);
   const [dwarka] = await ctx.database.db
     .select({ id: orgUnit.id })
     .from(orgUnit)
     .where(eq(orgUnit.name, 'Dwarka Bhakti Vriksha'));
+  if (!dwarka) throw new Error('fixture missing: Dwarka');
+  // Fresh Dwarka members without logins, one per persona: the random seed might not put enough
+  // people in Dwarka, and each successful add uses one up.
+  const spare = await ctx.database.db
+    .insert(person)
+    .values(
+      PERSONAS.map((p) => ({ legalName: `Matrix ${p}`, displayName: p, locality: 'Whitefield' })),
+    )
+    .returning({ id: person.id });
+  await ctx.database.db.insert(membership).values(
+    spare.map((s) => ({
+      personId: s.id,
+      unitId: dwarka.id,
+      unitKind: 'bhakti_vriksha' as const,
+      role: 'member' as const,
+    })),
+  );
   let next = 0;
   fx = {
     dwarkaMemberId: member?.personId ?? '',
-    dwarkaUnitId: dwarka?.id ?? '',
+    dwarkaUnitId: dwarka.id,
     memberUserId: member?.id ?? '',
-    nextPersonWithoutLogin: () => spare[next++]?.id ?? '',
+    nextDwarkaPersonWithoutLogin: () => spare[next++]?.id ?? '',
     versionOf: async (personId) => {
       const [row] = await ctx.database.db
         .select({ v: person.version })

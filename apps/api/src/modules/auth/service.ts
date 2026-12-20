@@ -53,7 +53,7 @@ async function issue(
 }
 
 const REFUSAL_MESSAGES: Record<'NOT_INVITED' | 'ACCOUNT_DISABLED' | 'ACCOUNT_MISMATCH', string> = {
-  NOT_INVITED: 'Ask an admin to invite you.',
+  NOT_INVITED: 'Ask your leader or an admin to add you.',
   ACCOUNT_DISABLED: 'This account has been disabled.',
   ACCOUNT_MISMATCH:
     'This email is linked to a different Google account. Ask an admin to check your invite.',

@@ -50,10 +50,24 @@ describe('authorize', () => {
     expect(authorize(member, 'member.read', udupiPerson)).toBe(false);
   });
 
-  it('denies by default: user management is admin-only', () => {
-    expect(authorize(member, 'user.invite')).toBe(false);
-    expect(authorize(dwarkaLeader, 'user.invite')).toBe(false);
-    expect(authorize(admin, 'user.invite')).toBe(true);
+  it('lets leaders see and add logins in their scope, and only there (ADR 0017)', () => {
+    expect(authorize(dwarkaLeader, 'user.list')).toBe(true);
+    expect(authorize(dwarkaLeader, 'user.view', memberProfile)).toBe(true);
+    expect(authorize(dwarkaLeader, 'user.invite', memberProfile)).toBe(true);
+    expect(authorize(dwarkaLeader, 'user.view', udupiPerson)).toBe(false);
+    expect(authorize(dwarkaLeader, 'user.invite', udupiPerson)).toBe(false);
+  });
+
+  it('keeps logins away from members, even their own', () => {
+    expect(authorize(member, 'user.list')).toBe(false);
+    expect(authorize(member, 'user.view', memberProfile)).toBe(false);
+    expect(authorize(member, 'user.invite', memberProfile)).toBe(false);
+  });
+
+  it('lets only admins grant Admin (ADR 0017)', () => {
+    expect(authorize(member, 'user.grantAdmin')).toBe(false);
+    expect(authorize(dwarkaLeader, 'user.grantAdmin')).toBe(false);
+    expect(authorize(admin, 'user.grantAdmin')).toBe(true);
   });
 
   it('lets only leaders and admins list members', () => {
@@ -66,13 +80,19 @@ describe('authorize', () => {
 describe('capabilitiesFor', () => {
   it('gives each role the menus its permissions allow', () => {
     expect(capabilitiesFor(member)).toEqual(['profile.view', 'units.view']);
-    expect(capabilitiesFor(dwarkaLeader)).toEqual(['profile.view', 'members.view', 'units.view']);
+    expect(capabilitiesFor(dwarkaLeader)).toEqual([
+      'profile.view',
+      'members.view',
+      'units.view',
+      'users.manage',
+    ]);
     expect(capabilitiesFor(admin)).toEqual([
       'profile.view',
       'members.view',
       'units.view',
-      'members.create',
       'users.manage',
+      'users.grantAdmin',
+      'members.create',
       'audit.view',
     ]);
   });

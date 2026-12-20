@@ -1,4 +1,4 @@
-import { appUser, auditLog, person } from '@iwapp/db';
+import { appUser, auditLog, membership, orgUnit, person } from '@iwapp/db';
 import { TEST_USERS } from '@iwapp/seed';
 import { and, eq, notInArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -89,6 +89,127 @@ describe('POST /api/v1/users (invite)', () => {
   });
 });
 
+/** A new person in Dwarka BV, with no login: in scope for leader@, out of scope for other-leader@. */
+async function newDwarkaPerson(name: string) {
+  const db = ctx.database.db;
+  const [dwarka] = await db
+    .select({ id: orgUnit.id })
+    .from(orgUnit)
+    .where(eq(orgUnit.name, 'Dwarka Bhakti Vriksha'));
+  const [p] = await db
+    .insert(person)
+    .values({ legalName: name, displayName: name, locality: 'Whitefield' })
+    .returning();
+  if (!dwarka || !p) throw new Error('fixture missing');
+  await db
+    .insert(membership)
+    .values({ personId: p.id, unitId: dwarka.id, unitKind: 'bhakti_vriksha', role: 'member' });
+  return p;
+}
+const loginOf = async (email: string) => {
+  const [row] = await ctx.database.db.select().from(appUser).where(eq(appUser.email, email));
+  if (!row) throw new Error('fixture missing');
+  return row;
+};
+const list = (jar: CookieJar, query = '') =>
+  ctx.app.inject({ method: 'GET', url: `/api/v1/users${query}`, ...withSession(jar) });
+interface ListBody {
+  items: { id: string; email: string }[];
+  nextCursor: string | null;
+}
+
+describe('POST /api/v1/users by a leader (ADR 0017)', () => {
+  it('adds a login for someone in their own BV', async () => {
+    const leader = await signIn(ctx.app, TEST_USERS.bvLeader.email);
+    const p = await newDwarkaPerson('Leader Recruit');
+    const res = await invite(leader, { email: 'recruit@gmail.com', personId: p.id });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ displayName: 'Leader Recruit', status: 'invited' });
+  });
+
+  it('refuses someone outside their scope (403)', async () => {
+    const other = await signIn(ctx.app, TEST_USERS.otherLeader.email);
+    const p = await newDwarkaPerson('Out Of Scope');
+    const res = await invite(other, { email: 'oos@example.com', personId: p.id });
+    expect(res.json()).toMatchObject({ status: 403, code: 'FORBIDDEN' });
+  });
+
+  it('refuses to make anyone an admin: only admins grant Admin (403)', async () => {
+    const leader = await signIn(ctx.app, TEST_USERS.bvLeader.email);
+    const p = await newDwarkaPerson('Would Be Admin');
+    const res = await invite(leader, { email: 'wba@example.com', personId: p.id, isAdmin: true });
+    expect(res.json()).toMatchObject({ status: 403, code: 'FORBIDDEN' });
+  });
+
+  it('two simultaneous adds for the same person: one 201, one clean 409', async () => {
+    const p = await newDwarkaPerson('Double Click');
+    const [a, b] = await Promise.all([
+      invite(admin, { email: 'dc1@example.com', personId: p.id }),
+      invite(admin, { email: 'dc2@example.com', personId: p.id }),
+    ]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([201, 409]);
+  });
+});
+
+describe('GET /api/v1/users (list and search)', () => {
+  it('shows a leader only the logins in their scope', async () => {
+    const leader = await signIn(ctx.app, TEST_USERS.bvLeader.email);
+    const emails = (await list(leader, '?limit=100')).json<ListBody>().items.map((u) => u.email);
+    expect(emails).toContain(TEST_USERS.member.email);
+    expect(emails).not.toContain(TEST_USERS.otherLeader.email); // Srirangam
+    expect(emails).not.toContain(TEST_USERS.admin.email); // in no unit
+  });
+
+  it('refuses members (403)', async () => {
+    const member = await signIn(ctx.app, TEST_USERS.member.email);
+    expect((await list(member)).statusCode).toBe(403);
+  });
+
+  it('searches by name or login email, ignoring case', async () => {
+    const byEmail = (await list(admin, '?q=OTHER-LEADER')).json<ListBody>().items;
+    expect(byEmail.map((u) => u.email)).toEqual([TEST_USERS.otherLeader.email]);
+    const byName = (await list(admin, '?q=leader')).json<ListBody>().items;
+    expect(byName.length).toBeGreaterThan(1);
+  });
+
+  it('searches by part of a phone number, but never outside the searcher’s scope', async () => {
+    const db = ctx.database.db;
+    const member = await loginOf(TEST_USERS.member.email);
+    const other = await loginOf(TEST_USERS.otherLeader.email);
+    await db
+      .update(person)
+      .set({ phoneE164: '+919845012345' })
+      .where(eq(person.id, member.personId));
+    await db
+      .update(person)
+      .set({ phoneE164: '+919845012399' })
+      .where(eq(person.id, other.personId));
+
+    const asAdmin = (await list(admin, '?q=98450%2012')).json<ListBody>().items;
+    expect(asAdmin.map((u) => u.email).sort()).toEqual(
+      [TEST_USERS.member.email, TEST_USERS.otherLeader.email].sort(),
+    );
+    const leader = await signIn(ctx.app, TEST_USERS.bvLeader.email);
+    const asLeader = (await list(leader, '?q=9845012')).json<ListBody>().items;
+    expect(asLeader.map((u) => u.email)).toEqual([TEST_USERS.member.email]);
+    // The list never carries the phone itself.
+    expect(JSON.stringify(asAdmin)).not.toContain('9845012');
+  });
+
+  it('pages through every login with no gaps or repeats', async () => {
+    const all = (await list(admin, '?limit=100')).json<ListBody>().items.map((u) => u.id);
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const query = `?limit=2${cursor ? `&cursor=${cursor}` : ''}`;
+      const page: ListBody = (await list(admin, query)).json<ListBody>();
+      seen.push(...page.items.map((u) => u.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(seen).toEqual(all);
+  });
+});
+
 describe('GET /api/v1/users/{id}', () => {
   const getUser = (id: string) =>
     ctx.app.inject({ method: 'GET', url: `/api/v1/users/${id}`, ...withSession(admin) });
@@ -102,6 +223,36 @@ describe('GET /api/v1/users/{id}', () => {
     const res = await getUser(row.id);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ id: row.id, email: TEST_USERS.member.email });
+  });
+
+  it('returns the member’s name and locality with the login', async () => {
+    const row = await loginOf(TEST_USERS.member.email);
+    const res = await getUser(row.id);
+    expect(res.json()).toMatchObject({ displayName: expect.any(String) as string });
+    expect(Object.keys(res.json<object>()).sort()).toEqual(
+      [
+        'createdAt',
+        'displayName',
+        'email',
+        'id',
+        'isAdmin',
+        'lastLoginAt',
+        'locality',
+        'personId',
+        'status',
+      ].sort(),
+    );
+  });
+
+  it('403s for a leader looking at a login outside their scope', async () => {
+    const other = await signIn(ctx.app, TEST_USERS.otherLeader.email);
+    const row = await loginOf(TEST_USERS.member.email);
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/users/${row.id}`,
+      ...withSession(other),
+    });
+    expect(res.json()).toMatchObject({ status: 403, code: 'FORBIDDEN' });
   });
 
   it('404s for an id that is no login', async () => {
