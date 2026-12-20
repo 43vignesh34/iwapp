@@ -88,3 +88,29 @@ describe('POST /api/v1/users (invite)', () => {
     expect(me.json()).toMatchObject({ person: { id: p.id } });
   });
 });
+
+describe('GET /api/v1/users/{id}', () => {
+  const getUser = (id: string) =>
+    ctx.app.inject({ method: 'GET', url: `/api/v1/users/${id}`, ...withSession(admin) });
+
+  it('returns one login by its id', async () => {
+    const [row] = await ctx.database.db
+      .select()
+      .from(appUser)
+      .where(eq(appUser.email, TEST_USERS.member.email));
+    if (!row) throw new Error('fixture missing');
+    const res = await getUser(row.id);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: row.id, email: TEST_USERS.member.email });
+  });
+
+  it('404s for an id that is no login', async () => {
+    const res = await getUser('00000000-0000-7000-8000-000000000000');
+    expect(res.json()).toMatchObject({ status: 404, code: 'USER_NOT_FOUND' });
+  });
+
+  it('400s for an id that is not a UUID, before the database is asked', async () => {
+    const res = await getUser('2');
+    expect(res.json()).toMatchObject({ status: 400, code: 'VALIDATION_FAILED' });
+  });
+});

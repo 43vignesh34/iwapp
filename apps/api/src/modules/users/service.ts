@@ -64,6 +64,14 @@ export async function inviteUser(db: Db, ctx: Ctx, body: InviteUserBody): Promis
   });
 }
 
+/** One user (a login), for Admin → Users detail. Admin-only: `user.view` has no non-admin rule. */
+export async function getUser(db: Db, ctx: Ctx, userId: string): Promise<User> {
+  assertAllowed(ctx.actor, 'user.view');
+  const row = await repo.getUserById(db, userId);
+  if (!row) throw new AppError('not_found', 'USER_NOT_FOUND', 'No such user.');
+  return toUser(row);
+}
+
 export async function listUsers(db: Db, ctx: Ctx): Promise<User[]> {
   assertAllowed(ctx.actor, 'user.list');
   return (await repo.listUsers(db)).map(toUser);

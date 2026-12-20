@@ -29,7 +29,8 @@ export type Action =
   | 'unit.list'
   | 'unit.members'
   | 'user.list'
-  | 'user.invite';
+  | 'user.invite'
+  | 'user.view';
 
 type Rule = (actor: PolicyActor, resource: PersonResource | undefined) => boolean;
 
@@ -56,7 +57,7 @@ const RULES: Partial<Record<Action, Rule>> = {
   // personal fields. Anything more goes through member.read, which stays scoped.
   'unit.list': () => true,
   'unit.members': () => true,
-  // 'user.list' and 'user.invite': no rule, so admin-only.
+  // 'user.list', 'user.invite' and 'user.view': no rule, so admin-only.
 };
 
 export function authorize(actor: PolicyActor, action: Action, resource?: PersonResource): boolean {
