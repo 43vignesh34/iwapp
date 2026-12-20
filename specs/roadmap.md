@@ -1,9 +1,9 @@
 # IWApp MVP roadmap and traceability
 
 - **Status:** Accepted 2026-12-06 (sequence in §5 approved). The gate in §1 applies to every scope or spec change.
-- **Date:** 2026-12-06. **Last reconciled:** 2026-12-13 (A1 done; M0 CI row, §2, §7)
+- **Date:** 2026-12-06. **Last reconciled:** 2026-12-20 (PRs #2, #3, #9–#11 merged; §2, A0, M2 rows, §7)
 - **Source of truth:** `specs/IWApp_MVP_Technical_Spec.md` (the "master spec"; §n and line numbers refer to it)
-- **Evidence base:** `main` at `92de8a7` (PRs #1 and #4 merged), open PRs #2–#3, branch `rescue/users-work`, ADRs 0001–0013 on `main` (0014 is in PR #3), and the staging deploy runs of 2026-12-11
+- **Evidence base:** `main` at `a176381` (PRs #1–#5 and #7–#11 merged; none open), branch `rescue/users-work`, ADRs 0001–0016 on `main`, and the staging deploy runs of 2026-12-20
 
 This document answers three questions: **what the master spec requires, what is built, and in what order the rest gets built.** Every row traces back to the master spec.
 
@@ -35,10 +35,15 @@ Status legend:
 
 ## 2. Where we are today (snapshot)
 
-- `main` holds the initial commit (most of M0, part of M1), **PR #4** (this roadmap, merged 2026-12-11), **PR #1** (Circle above Sector, merged 2026-12-11), **PR #5** (roadmap reconcile, merged 2026-12-13) and **PR #7** (A1 CI checks, merged 2026-12-13). `main` is now protected: every change needs a PR with green "Test" and "Dependency review".
-- **Staging** deployed both merges successfully: image build, migrations, Cloud Run, Pages, smoke tests. Migration 0003 is applied to the Neon `staging` branch and staging has been reseeded in the new shape. The CHECK is still `NOT VALID` until the contract migration. The first staging admin was inserted by hand ([`docs/deploy/staging.md`](../docs/deploy/staging.md) §10).
-- **Two stacked PRs** remain open: #2 leadership posts, #3 leader required. PR #2 still targets PR #1's merged branch (`fix/hierarchy-circle-above-sector`) and must be retargeted to `main` before review.
-- **The users work** (`GET /users/:id`, changes to `errors.ts`, `policy.ts` and `deploy.yml`, and a learning-log row) is saved on branch `rescue/users-work`, as the 12-07 stash commit `80186cc`. It's built on top of PR #3's commit, so only `80186cc^1..80186cc` is the users work. It moves to `feat/m0-admin-users` next.
+- `main` holds the initial commit (most of M0, part of M1) and every PR so far:
+  - **2026-12-11:** #4 (this roadmap), #1 (Circle above Sector)
+  - **2026-12-13:** #5 (roadmap reconcile), #7 (A1 CI checks), #8 (A1 roadmap row)
+  - **2026-12-19:** #9 (ISKCON Whitefield look, ADR 0014), #10 (Units screen for everyone, BV members with basic details, Unit column, leaders edit in scope: ADR 0015), #11 (tab-count fix)
+  - **2026-12-20:** #2 (leadership posts, migration 0004), #3 (leader required, migration 0005, ADR 0016). `main` was merged into each before review; #3's ADR was renumbered 0014 → 0016
+- `main` is protected: every change needs a PR with green "Test" and "Dependency review". **No PRs are open.**
+- **Staging** deployed every merge successfully, including migrations 0004 and 0005 on 2026-12-20. The deploy doesn't seed, and staging was last seeded before #2, so **no one holds a leadership post on staging yet** (follow-up below). The `org_unit` CHECK is still `NOT VALID` until the contract migration. The first staging admin was inserted by hand ([`docs/deploy/staging.md`](../docs/deploy/staging.md) §10).
+- **Local dev databases** created before #2 may hold the posts table from an earlier branch checkout; `pnpm seed --reset` now works again, since #2 is on `main`.
+- **The users work** (`GET /users/:id`, changes to `errors.ts`, `policy.ts` and `deploy.yml`, and a learning-log row) is saved on branch `rescue/users-work`, as the 12-07 stash commit `80186cc`. It was built on PR #3's old commit, which `main` now has as a squash, so only `80186cc^1..80186cc` is the users work: cherry-pick that onto a fresh `feat/m0-admin-users` from `main`.
 - **The draft** `specs/features/admin-users.md` is untracked in the working tree. It must pass the §1 gate again before A2.
 - Milestone order has drifted: work is labelled `m2` while M1 and parts of M0 are unfinished. §5 proposes how to get back on track.
 
@@ -86,8 +91,8 @@ Status legend:
 | Deliverable | Status | Evidence / notes |
 | --- | --- | --- |
 | `org_unit` tree: Circle → Sector → BV, kind rules | ✅ | PR #1 (merged 2026-12-11), ADR 0013, migration 0003. Staging reseeded in the new shape. **Follow-ups:** a contract migration `VALIDATE CONSTRAINT org_unit_parent_kind_rule`; fix the stale "sectors (parent NULL)" comment in `db/src/schema/hierarchy.ts` |
-| Leadership posts (Program Director, Supervising Preacher) | 🔍 | PR #2 |
-| Leader required, enforced at commit | 🔍 | PR #3, ADR 0016 |
+| Leadership posts (Program Director, Supervising Preacher) | ◐ | **Built:** PR #2 (merged 2026-12-20), `leadership_post`, migration 0004; post holders' scope is every unit, so they see and edit every member (ADR 0015). Test account `preacher@iwapp.test`. **Missing:** posts on screen (Units page, Unit column), assigning or handing over a post, and a holder on staging (reseed or insert) |
+| Leader required, enforced at commit | ✅ | PR #3 (merged 2026-12-20), ADR 0016, migration 0005: three deferred constraint triggers. **Not covered** (ADR 0016): a post never filled isn't flagged; the go-live checklist must fill both |
 | Leader scopes (recursive CTE, per request) | ✅ | `hierarchy/repo.ts`, `plugins/actor-scope.ts` |
 | Hierarchy API: `/units` tree with counts, create a unit with its leader, rename, move, archive, **handover** (journeys 1, 7) | ◐ | **Built (ADR 0015):** read-only `GET /units`, open to every signed-in user, flat with parent, leader and roll-up member count. **Missing:** create with leader, rename, move, archive, handover |
 | `/units/{id}/members?depth=all` | ◐ | **Built (ADR 0015):** direct members, basic details (display name, role), open to every signed-in user, cursor-paginated. **Missing:** `depth=all` |
@@ -151,7 +156,7 @@ Status legend:
 
 | # | Increment | Closes | Depends on |
 | --- | --- | --- | --- |
-| **A0** | Review and merge PRs #1 → #2 → #3; move the users work to its own branch. **Progress:** #1 ✅ merged; #2 needs retargeting to `main`; #3 waits on #2; the users work is safe on `rescue/users-work`, not yet on `feat/m0-admin-users` | Housekeeping | — |
+| **A0** | Review and merge PRs #1 → #2 → #3; move the users work to its own branch. **Progress:** #1, #2, #3 ✅ merged (#2 and #3 on 2026-12-20). **Left:** the users work is safe on `rescue/users-work`, not yet on `feat/m0-admin-users` | Housekeeping | — |
 | **A1** | CI: add lint, typecheck, format and dependency review to `ci.yml`; rename the job; turn on branch protection for `main` requiring green CI (a GitHub setting the developer changes). **Progress:** ✅ done (PR #7 merged 2026-12-13; branch protection on, admins included) | M0 CI | — |
 | **A2** | Admin → Users: list/search/detail/add (`specs/features/admin-users.md`, after its re-verification) | M0 users | A0 |
 | **A3** | Disable a user + revoke sessions; Admin → Users "Disable" | M0 users, §6 line 229 | A2 |
@@ -164,8 +169,8 @@ Status legend:
 | **B5** | Audit view (`GET /audit`, screen) | M1 | — |
 | **B6** | Faro in the web app | M1 (ADR 0006) | — |
 | — | **M1 complete** | | |
-| **C1** | Hierarchy API: units tree, create with leader, handover, rename, move, archive (journeys 1, 7) | M2 | A0 |
-| **C2** | Hierarchy explorer screen | M2 | C1 |
+| **C1** | Hierarchy API: units tree, create with leader, handover, rename, move, archive (journeys 1, 7). **Progress:** read-only `GET /units` and `/units/{id}/members` built early (PR #10, ADR 0015); the leader rule it relies on is on `main` (PR #3) | M2 | A0 |
+| **C2** | Hierarchy explorer screen. **Progress:** Units screen built early (PR #10); posts at the top and drill-down still to do | M2 | C1 |
 | **C3** | Groups + group memberships with history | M2 | C1 |
 | **C4** | Family links + family panel; complete journey 4 | M2 | B3 |
 | **C5** | Family graph view (Cytoscape: dependency approval) | M2 | C4 |
@@ -208,5 +213,8 @@ Status legend:
 | CI has no separate build step (§11 lists build). Turbo builds the shared packages before every task (`^build`), E2E builds the web bundle, typecheck covers the API, and the deploy's Docker build compiles the API after merge | **No ADR yet** (decided in PR #7) |
 | Faro moved to M1 | ADR 0006 #5 |
 | Circle above Sector (spec amended) | ADR 0013 |
+| Read-only slices of C1 and C2 (Units screen, `/units`, `/units/{id}/members`) built during M1, before M0 and M1 are complete | ADR 0015 |
+| Every signed-in user sees the unit tree and each unit's members' names and roles (spec A5, D5 and §6 amended) | ADR 0015 |
+| Leaders edit all profile fields of members in scope (Q2 answered; spec §6 amended) | ADR 0015 |
 | Module named `users`; the master spec §4 says `admin` | **No ADR yet** |
 | `UsersPage` placeholder says "M1"; the master spec says M0 | **No ADR yet** (admin-users OPEN-1) |
