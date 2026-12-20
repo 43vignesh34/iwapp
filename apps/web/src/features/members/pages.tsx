@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Group, Loader, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Loader, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useMe } from '../auth/api';
 import { membersListQuery, memberQuery } from './api';
 import { MemberProfile } from './MemberProfile';
+import { UnitCell } from './UnitCell';
 
 function LoadError({ error }: { error: Error }) {
   return (
@@ -23,7 +24,7 @@ export function MembersPage() {
   const members = list.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    <Stack maw={720}>
+    <Stack maw={860}>
       <Title order={2}>Members</Title>
       <TextInput
         label="Search by name"
@@ -36,33 +37,45 @@ export function MembersPage() {
       {list.isPending && <Loader aria-label="Loading members" />}
       {list.error && <LoadError error={list.error} />}
       {list.isSuccess && members.length === 0 && <Text c="dimmed">No members found.</Text>}
-      <Stack gap="xs" component="ul" p={0} style={{ listStyle: 'none' }}>
-        {members.map((m) => (
-          <li key={m.id}>
-            <Link
-              to="/members/$id"
-              params={{ id: m.id }}
-              style={{ textDecoration: 'none', color: 'inherit' }}
-            >
-              <Card withBorder padding="sm">
-                <Group justify="space-between" wrap="nowrap">
-                  <div style={{ minWidth: 0 }}>
-                    <Text fw={500} truncate>
+      {members.length > 0 && (
+        // Scrolls sideways inside its own box at 360 px, so the page itself never does.
+        <Table.ScrollContainer minWidth={420}>
+          <Table striped highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th scope="col">Name</Table.Th>
+                <Table.Th scope="col">Locality</Table.Th>
+                {/* Their one active BV (Q3, ADR 0015), or the unit they lead. */}
+                <Table.Th scope="col">Unit</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {members.map((m) => (
+                <Table.Tr key={m.id}>
+                  <Table.Th scope="row" fw="normal">
+                    <Anchor
+                      fw={500}
+                      // renderRoot, not component={Link}: keeps the router's typed params.
+                      renderRoot={(props) => (
+                        <Link to="/members/$id" params={{ id: m.id }} {...props} />
+                      )}
+                    >
                       {m.displayName}
+                    </Anchor>
+                    <Text size="sm" c="dimmed">
+                      {m.legalName}
                     </Text>
-                    <Text size="sm" c="dimmed" truncate>
-                      {m.legalName} · {m.locality}
-                    </Text>
-                  </div>
-                  <Text size="xs" c="dimmed" ta="right">
-                    {m.bhaktiVriksha ?? 'No BV'}
-                  </Text>
-                </Group>
-              </Card>
-            </Link>
-          </li>
-        ))}
-      </Stack>
+                  </Table.Th>
+                  <Table.Td>{m.locality}</Table.Td>
+                  <Table.Td>
+                    <UnitCell member={m} />
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
       {list.hasNextPage && (
         <Button
           variant="light"
@@ -81,8 +94,13 @@ function MemberById({ id }: { id: string }) {
   const member = useQuery(memberQuery(id));
   if (member.isPending) return <Loader aria-label="Loading profile" />;
   if (member.error) return <LoadError error={member.error} />;
-  // Members edit themselves; admins edit anyone. Leaders wait on Q2. The API enforces this anyway.
-  const canEdit = me?.person.id === id || me?.user.isAdmin === true;
+  // Members edit themselves, admins anyone, leaders anyone in their scope (ADR 0015). A leader
+  // can only OPEN profiles in their scope (the API 403s the rest), so a leader who got this far
+  // may edit. The API checks every save on its own anyway.
+  const canEdit =
+    me?.person.id === id ||
+    me?.user.isAdmin === true ||
+    me?.capabilities.includes('members.view') === true;
   return <MemberProfile member={member.data} canEdit={canEdit} />;
 }
 

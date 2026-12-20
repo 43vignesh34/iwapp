@@ -269,6 +269,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource/noto-serif':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@iwapp/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -1142,6 +1145,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource/noto-serif@5.3.1':
+    resolution: {integrity: sha512-jcyHu5i85asa4Vy7wo80f54W1qHqc5fDon2xbxBkM3yRkVn4KEsuTAOXPmRbvTH3D7ZSASl0Hz5d7/I24yVjLA==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -4800,6 +4806,8 @@ snapshots:
       tabbable: 6.5.1
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource/noto-serif@5.3.1': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:

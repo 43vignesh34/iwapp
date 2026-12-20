@@ -1,6 +1,6 @@
 # IWApp MVP Technical Specification
 
-ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
+ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) and 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
 > The shared Claude doc is the master copy; this file is the snapshot Claude Code builds from.
 
 ## 1. Summary and decisions for approval
@@ -45,7 +45,7 @@ The PRD's data model and MVP list are clear enough to build. Your answers on 7 N
 
 - **A4.** Members without a Google account still have profiles; they just don't sign in.
 
-- **A5.** Members see only their own profile and family in the MVP. There is no member-facing directory, per PRD §3.
+- **A5.** Members see only their own profile and family in the MVP. There is no member-facing directory, per PRD §3. **Amended 19 Dec (ADR 0015):** every signed-in user may also see the unit tree and each unit's members' display names and roles. Contact and personal fields stay hidden, and there is no member-facing search.
 
 - **A6.** Spiritual progress is recorded periodically (for example monthly) by the member or their leader.
 
@@ -63,9 +63,9 @@ The PRD's data model and MVP list are clear enough to build. Your answers on 7 N
 
 - **Q1.** Does “Number of Bhakti Steps conducted” mean sessions a leader has run, or the step level a member has reached (for example Shraddhavan, Krishna Sevaka)? The spec makes progress indicators configurable either way.
 
-- **Q2.** Should a member's leader be able to edit that member's contact details, or only their spiritual progress and memberships?
+- **Q2.** Should a member's leader be able to edit that member's contact details, or only their spiritual progress and memberships? **Answered 19 Dec (ADR 0015):** leaders may edit all profile fields of members in their scope.
 
-- **Q3.** Can a person be in more than one Bhakti Vriksha at a time? The default assumes one active BV, with any number of other groups.
+- **Q3.** Can a person be in more than one Bhakti Vriksha at a time? The default assumes one active BV, with any number of other groups. **Answered 19 Dec (ADR 0015):** no, one active BV per person.
 
 - **Q4.** Which domain will the app use, for example `app.iskconwhitefield.org`, and who manages its DNS?
 
@@ -199,8 +199,8 @@ Person sits at the centre. Membership ties a person to a hierarchy unit or a gro
 | `person_visibility`  | person_id, field_group, level                                                                                                                                                        | Field groups: contact, personal, work, spiritual. Levels: private, leaders, admins. Default: leaders.                                                            |
 | `org_unit`           | kind, parent_id, name, locality, meeting_day, active                                                                                                                                 | The kind is circle, sector or bhakti_vriksha. A check enforces the parent's kind: circles are the roots, a sector sits under a circle and a BV under a sector. |
 | `grp`                | kind, name, description, starts_on, ends_on, active                                                                                                                                  | The kind is service, initiative, yatra, harinama, course or other.                                                                                               |
-| `membership`         | person_id, unit_id or group_id (exactly one), role, start_date, end_date, end_reason                                                                                                 | Roles: member, leader, co_leader, owner, facilitator. Leaving sets end_date, so history is never deleted. One active BV per person (Q3). Every active unit has exactly one active `leader`. Ending a leader's membership needs a successor in the same transaction (Postgres enforces this at commit, ADR 0014). The UI shows the title for the unit's kind: Circle-Servant (Cakra-Pati), Sector-Servant (Upacakra-Pati) or Servant-Leader. |
-| `leadership_post`    | person_id, post, start_date, end_date                                                                                                                                                | Post is program_director or supervising_preacher. Each post has exactly one active holder. Ending one needs a successor in the same transaction (enforced at commit, ADR 0014). Holders' scope is the whole tree. |
+| `membership`         | person_id, unit_id or group_id (exactly one), role, start_date, end_date, end_reason                                                                                                 | Roles: member, leader, co_leader, owner, facilitator. Leaving sets end_date, so history is never deleted. One active BV per person (Q3). Every active unit has exactly one active `leader`. Ending a leader's membership needs a successor in the same transaction (Postgres enforces this at commit, ADR 0016). The UI shows the title for the unit's kind: Circle-Servant (Cakra-Pati), Sector-Servant (Upacakra-Pati) or Servant-Leader. |
+| `leadership_post`    | person_id, post, start_date, end_date                                                                                                                                                | Post is program_director or supervising_preacher. Each post has exactly one active holder. Ending one needs a successor in the same transaction (enforced at commit, ADR 0016). Holders' scope is the whole tree. |
 | `course_session`     | group_id, seq_no, held_on, topic                                                                                                                                                     | Allowed only for groups of kind course.                                                                                                                          |
 | `attendance`         | session_id, person_id, status, marked_by, marked_at                                                                                                                                  | Status is present, absent or excused. One row per person per session. A view gives each participant's sessions attended, first and last dates, and engagement %. |
 | `progress_indicator` | key, label, value_type, unit, active                                                                                                                                                 | Configured by an admin and seeded for Q1.                                                                                                                        |
@@ -232,10 +232,11 @@ Access is denied unless a rule allows it. Each rule combines a role, a scope and
 
 | Capability                                       | Admin                               | Leader (own scope)                                                   | Member (self)                      |
 |--------------------------------------------------|-------------------------------------|----------------------------------------------------------------------|------------------------------------|
+| View the unit tree, and each unit's members' names and roles (ADR 0015) | All              | All                                                                  | All                                |
 | View member list and profiles                    | All                                 | Members of the units and groups they lead, and every unit below them | Own profile and immediate family   |
 | See contact and personal fields                  | Yes (unless the member set private) | If the member's visibility is “leaders”                              | Own                                |
 | Create a member                                  | Yes                                 | Yes, auto-added to the leader's unit                                 | No                                 |
-| Edit profile fields                              | Yes                                 | Progress and memberships; contact details per Q2                     | Own contact and personal fields    |
+| Edit profile fields                              | Yes                                 | All fields, for members in scope (Q2, ADR 0015)                      | Own contact and personal fields    |
 | Manage hierarchy and groups                      | Yes                                 | Groups they own (add or remove members, sessions, attendance)        | No                                 |
 | Record progress and attendance                   | Yes                                 | In scope                                                             | Own progress (if enabled)          |
 | Family links                                     | Yes                                 | In scope                                                             | Request a link (an admin approves) |

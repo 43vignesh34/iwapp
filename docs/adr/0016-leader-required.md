@@ -1,4 +1,4 @@
-# 0014. Every level has a leader, enforced by deferred constraint triggers
+# 0016. Every level has a leader, enforced by deferred constraint triggers
 
 - **Status:** Accepted
 - **Date:** 2026-11-28

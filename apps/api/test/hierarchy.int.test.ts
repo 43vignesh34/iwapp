@@ -127,7 +127,7 @@ describe('org_unit tree rules (enforced by Postgres, ADR 0013: circle → sector
   });
 });
 
-describe('every level has a leader (deferred constraint triggers, ADR 0014)', () => {
+describe('every level has a leader (deferred constraint triggers, ADR 0016)', () => {
   it('rejects a unit created without a leader', async () => {
     expect(
       await pgError(database.db.insert(orgUnit).values({ kind: 'circle', name: 'Leaderless' })),

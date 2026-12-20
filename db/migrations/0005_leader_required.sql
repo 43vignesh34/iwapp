@@ -1,4 +1,4 @@
--- Every level must always have a leader (spec §3 and §5, ADR 0014).
+-- Every level must always have a leader (spec §3 and §5, ADR 0016).
 --
 -- The rules span two rows (a unit and its leader's membership), so a CHECK can't express them.
 -- Instead, CONSTRAINT TRIGGERs that are DEFERRABLE INITIALLY DEFERRED run at COMMIT, not after

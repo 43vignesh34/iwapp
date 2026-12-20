@@ -2,19 +2,21 @@
 
 Each ADR records one decision: the context, what we decided and what follows from it. The format is short [MADR](https://adr.github.io/madr/). ADRs are never edited after acceptance. To change a decision, write a new ADR that supersedes the old one.
 
-| #                                       | Decision                                                         | Status   |
-| --------------------------------------- | ---------------------------------------------------------------- | -------- |
-| [0001](0001-modular-monolith.md)        | Modular monolith                                                 | Accepted |
-| [0002](0002-postgres-only.md)           | Postgres only; Neo4j deferred                                    | Accepted |
-| [0003](0003-google-sign-in-only.md)     | Google sign-in only                                              | Accepted |
-| [0004](0004-free-tier-hosting.md)       | Free-tier hosting                                                | Accepted |
-| [0005](0005-public-repository.md)       | Public repository                                                | Accepted |
-| [0006](0006-m0-scope-decisions.md)      | M0 scope adjustments                                             | Accepted |
-| [0007](0007-typescript-6.md)            | Stay on TypeScript 6.0 for now                                   | Accepted |
-| [0008](0008-node-native-typescript.md)  | Node built-in TypeScript type stripping                          | Accepted |
-| [0009](0009-table-conventions.md)       | Table conventions and their exceptions                           | Accepted |
-| [0010](0010-session-design.md)          | Session design: JWT plus per-request session check               | Accepted |
-| [0011](0011-authorization-design.md)    | Authorisation: pure policy, per-request scope, permission matrix | Accepted |
-| [0012](0012-members-api-conventions.md) | Members API conventions (pagination, If-Match, 403, phones)      | Accepted |
-| [0013](0013-hierarchy-leadership.md)    | Hierarchy: Circle → Sector → BV, and leadership posts            | Accepted |
-| [0014](0014-leader-required.md)         | Every level has a leader: deferred constraint triggers           | Accepted |
+| #                                             | Decision                                                          | Status   |
+| --------------------------------------------- | ----------------------------------------------------------------- | -------- |
+| [0001](0001-modular-monolith.md)              | Modular monolith                                                  | Accepted |
+| [0002](0002-postgres-only.md)                 | Postgres only; Neo4j deferred                                     | Accepted |
+| [0003](0003-google-sign-in-only.md)           | Google sign-in only                                               | Accepted |
+| [0004](0004-free-tier-hosting.md)             | Free-tier hosting                                                 | Accepted |
+| [0005](0005-public-repository.md)             | Public repository                                                 | Accepted |
+| [0006](0006-m0-scope-decisions.md)            | M0 scope adjustments                                              | Accepted |
+| [0007](0007-typescript-6.md)                  | Stay on TypeScript 6.0 for now                                    | Accepted |
+| [0008](0008-node-native-typescript.md)        | Node built-in TypeScript type stripping                           | Accepted |
+| [0009](0009-table-conventions.md)             | Table conventions and their exceptions                            | Accepted |
+| [0010](0010-session-design.md)                | Session design: JWT plus per-request session check                | Accepted |
+| [0011](0011-authorization-design.md)          | Authorisation: pure policy, per-request scope, permission matrix  | Accepted |
+| [0012](0012-members-api-conventions.md)       | Members API conventions (pagination, If-Match, 403, phones)       | Accepted |
+| [0013](0013-hierarchy-leadership.md)          | Hierarchy: Circle → Sector → BV, and leadership posts             | Accepted |
+| [0014](0014-brand-look-and-assets.md)         | ISKCON Whitefield look and feel, swappable brand assets           | Accepted |
+| [0015](0015-units-screen-and-leader-edits.md) | Units open to all (basic details), one BV (Q3), leader edits (Q2) | Accepted |
+| [0016](0016-leader-required.md)               | Every level has a leader: deferred constraint triggers            | Accepted |

@@ -97,7 +97,7 @@ describe('scopeUnitIds (recursive CTE over org_unit)', () => {
     await ctx.database.db.update(orgUnit).set({ active: true }).where(eq(orgUnit.name, 'Circle 3'));
   });
 
-  // Ending a leadership without a successor can't COMMIT (ADR 0014). These two tests only need
+  // Ending a leadership without a successor can't COMMIT (ADR 0016). These two tests only need
   // to see the scope mid-transaction, so they roll back: the deferred check never runs, and the
   // shared seeded data is left untouched.
   it('an ended leadership no longer counts', async () => {
