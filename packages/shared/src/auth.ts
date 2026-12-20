@@ -16,6 +16,7 @@ export const CapabilitySchema = z.enum([
   'profile.view', // their own profile (everyone signed in)
   'members.view', // the member list (leaders, within scope; admins)
   'members.create',
+  'units.view', // the Units screen (everyone signed in, ADR 0015)
   'users.manage', // invite and disable users (admins)
   'audit.view', // the audit log (admins)
 ]);

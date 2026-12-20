@@ -11,6 +11,8 @@ import { meQuery } from './features/auth/api';
 import { SignInPage } from './features/auth/SignInPage';
 import { MemberPage, MembersPage, ProfilePage, UsersPage } from './features/members/pages';
 import { AppLayout } from './features/shell/AppLayout';
+import { UnitMembersPage } from './features/units/UnitMembersPage';
+import { UnitsPage } from './features/units/UnitsPage';
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -70,6 +72,27 @@ const memberRoute = createRoute({
   },
 });
 
+const unitsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/units',
+  beforeLoad: ({ context }) => {
+    if (!context.me.capabilities.includes('units.view')) throw redirect({ to: '/profile' });
+  },
+  component: UnitsPage,
+});
+
+const unitRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/units/$id',
+  beforeLoad: ({ context }) => {
+    if (!context.me.capabilities.includes('units.view')) throw redirect({ to: '/profile' });
+  },
+  component: function UnitRouteComponent() {
+    const { id } = unitRoute.useParams();
+    return <UnitMembersPage id={id} />;
+  },
+});
+
 const usersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/admin/users',
@@ -81,7 +104,15 @@ const usersRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   signInRoute,
-  appRoute.addChildren([indexRoute, profileRoute, membersRoute, memberRoute, usersRoute]),
+  appRoute.addChildren([
+    indexRoute,
+    profileRoute,
+    membersRoute,
+    memberRoute,
+    unitsRoute,
+    unitRoute,
+    usersRoute,
+  ]),
 ]);
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {

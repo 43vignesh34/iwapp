@@ -1,8 +1,14 @@
-import { Alert, Button, Center, Divider, Paper, Select, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Divider, Group, Paper, Select, Stack, Text, Title } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type CSSProperties } from 'react';
+import { brand } from '../../brand/brand';
 import { ApiError } from '../../lib/api';
+import { BrandFooter } from '../brand/BrandFooter';
+import { BrandLogo } from '../brand/BrandLogo';
+import { Darshan } from '../brand/Darshan';
+import { MantraStrip } from '../brand/MantraStrip';
+import classes from '../brand/brand.module.css';
 import { signInWithGoogle, signInWithTestAccount } from './api';
 import { GoogleButton } from './GoogleButton';
 
@@ -11,6 +17,9 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 /** The seeded test accounts (synthetic, @iwapp.test). Only offered in dev and test builds;
  *  the API side only exists when AUTH_TEST_MODE is on, which production refuses. */
 const SHOW_TEST_SIGN_IN = import.meta.env.DEV || import.meta.env.VITE_TEST_SIGN_IN === 'true';
+/** The lotus watermark's path comes from brand.ts, handed to the CSS as a custom property. */
+const WATERMARK = { '--watermark': `url(${brand.images.lotusWatermark})` } as CSSProperties;
+
 const TEST_ACCOUNTS = [
   { value: 'member@iwapp.test', label: 'Member (Dwarka BV)' },
   { value: 'leader@iwapp.test', label: 'BV leader (Dwarka)' },
@@ -58,47 +67,76 @@ export function SignInPage() {
   );
 
   return (
-    <Center mih="100dvh" p="md">
-      <Paper withBorder shadow="sm" p="xl" w="100%" maw={400}>
-        <Stack>
-          <Title order={1} size="h2">
-            IWApp
-          </Title>
-          <Text c="dimmed">ISKCON Whitefield congregation</Text>
-          {error && (
-            <Alert color="red" role="alert" title="Could not sign you in">
-              {error}
-            </Alert>
-          )}
-          {GOOGLE_CLIENT_ID ? (
-            <GoogleButton clientId={GOOGLE_CLIENT_ID} onCredential={onGoogleCredential} />
-          ) : (
-            <Text size="sm" c="dimmed">
-              Google sign-in isn&apos;t configured here (set VITE_GOOGLE_CLIENT_ID).
-            </Text>
-          )}
-          {SHOW_TEST_SIGN_IN && (
-            <>
-              <Divider label="Test accounts (development only)" />
-              <Select
-                label="Sign in as"
-                data={TEST_ACCOUNTS}
-                value={testEmail}
-                onChange={setTestEmail}
-                allowDeselect={false}
-              />
-              <Button
-                loading={busy}
-                onClick={() => {
-                  if (testEmail) void finish(() => signInWithTestAccount(queryClient, testEmail));
-                }}
-              >
-                Sign in
-              </Button>
-            </>
-          )}
-        </Stack>
-      </Paper>
-    </Center>
+    <div className={classes.signInPage}>
+      <MantraStrip />
+      <main className={classes.split}>
+        <Darshan />
+        <div className={classes.cardArea} style={WATERMARK}>
+          <Paper
+            withBorder
+            shadow="sm"
+            p={{ base: 'lg', xs: 'xl' }}
+            w="100%"
+            maw={400}
+            className={classes.card}
+          >
+            <Stack>
+              <Stack gap={4} align="center" ta="center">
+                <BrandLogo height={110} />
+                <Title order={1} size="h2" c="maroon.8">
+                  {brand.appName}
+                </Title>
+                <Text size="xs" c="dimmed" tt="uppercase" lts="0.05em">
+                  {brand.orgFullName}
+                </Text>
+              </Stack>
+              <Divider color="coral.2" />
+              {error && (
+                <Alert color="red" role="alert" title="Could not sign you in">
+                  {error}
+                </Alert>
+              )}
+              {GOOGLE_CLIENT_ID ? (
+                <Group justify="center">
+                  <GoogleButton clientId={GOOGLE_CLIENT_ID} onCredential={onGoogleCredential} />
+                </Group>
+              ) : (
+                <Text size="sm" c="dimmed">
+                  Google sign-in isn&apos;t configured here (set VITE_GOOGLE_CLIENT_ID).
+                </Text>
+              )}
+              {SHOW_TEST_SIGN_IN && (
+                <>
+                  <Divider label="Test accounts (development only)" />
+                  <Select
+                    label="Sign in as"
+                    data={TEST_ACCOUNTS}
+                    value={testEmail}
+                    onChange={setTestEmail}
+                    allowDeselect={false}
+                  />
+                  <Button
+                    loading={busy}
+                    onClick={() => {
+                      if (testEmail)
+                        void finish(() => signInWithTestAccount(queryClient, testEmail));
+                    }}
+                  >
+                    Sign in
+                  </Button>
+                </>
+              )}
+              <Text ta="center" size="xs" c="dimmed">
+                For temple volunteers and leaders. Ask your Circle leader for access.
+              </Text>
+              <Text ta="center" ff="heading" fz="lg" c="maroon.8" lang="sa-Latn">
+                {brand.greeting}
+              </Text>
+            </Stack>
+          </Paper>
+        </div>
+      </main>
+      <BrandFooter />
+    </div>
   );
 }

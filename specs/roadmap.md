@@ -67,7 +67,7 @@ Status legend:
 
 | Deliverable | Status | Evidence / notes |
 | --- | --- | --- |
-| Member list (scoped) and profile | ◐ | **Built:** `GET /members` (admin all, leader by unit scope), `GET /members/:id`, ADR 0012; E2E checks a BV leader's scope. **Missing:** profile tabs for family, memberships, progress and history (§7 line 298); leaders seeing members of groups they lead, and members seeing immediate family (§6 line 235). These need groups and family (M2) and progress (M3) |
+| Member list (scoped) and profile | ◐ | **Built:** `GET /members` (admin all, leader by unit scope), `GET /members/:id`, ADR 0012; E2E checks a BV leader's scope. The list is a table with a Unit (BV) column; leaders edit members in scope (ADR 0015). **Missing:** profile tabs for family, memberships, progress and history (§7 line 298); leaders seeing members of groups they lead, and members seeing immediate family (§6 line 235). These need groups and family (M2) and progress (M3) |
 | Member self-service: correct own contact details (journey 5) | ◐ | **Built:** `PATCH /members/:id` for own display name, locality, email and phone, with `If-Match` and audit; E2E covers "corrects own phone number". **Missing:** the rest of journey 5 (line 101), seeing own family and memberships; editing own personal fields (needs full `person` columns, B1) |
 | Full `person` columns (§5: initiated name, gender, DOB/birth year, hometown, workplace, kc_since_year, WhatsApp, notes, guardian) | ⬜ | M0 minimal `person` (ADR 0006 #2); expand-only migration |
 | Create a member (admin; leader → auto-added to their unit) | ⬜ | §6 Permissions |
@@ -89,12 +89,12 @@ Status legend:
 | Leadership posts (Program Director, Supervising Preacher) | 🔍 | PR #2 |
 | Leader required, enforced at commit | 🔍 | PR #3, ADR 0014 |
 | Leader scopes (recursive CTE, per request) | ✅ | `hierarchy/repo.ts`, `plugins/actor-scope.ts` |
-| Hierarchy API: `/units` tree with counts, create a unit with its leader, rename, move, archive, **handover** (journeys 1, 7) | ⬜ | Only DB + scope exist; no routes |
-| `/units/{id}/members?depth=all` | ⬜ | |
+| Hierarchy API: `/units` tree with counts, create a unit with its leader, rename, move, archive, **handover** (journeys 1, 7) | ◐ | **Built (ADR 0015):** read-only `GET /units`, open to every signed-in user, flat with parent, leader and roll-up member count. **Missing:** create with leader, rename, move, archive, handover |
+| `/units/{id}/members?depth=all` | ◐ | **Built (ADR 0015):** direct members, basic details (display name, role), open to every signed-in user, cursor-paginated. **Missing:** `depth=all` |
 | Groups: `grp` table, `membership.group_id`, owner and co-owners, roles | ⬜ | Expand migration (ADR 0006 #1) |
 | Memberships with history: join/leave, end dates, `/members/{id}/memberships` | ◐ | Table has history columns; no API |
 | Family links: `relationship`, inverse derivation, `/members/{id}/family` | ⬜ | Member "request a link, admin approves" (§6) |
-| Hierarchy explorer screen | ⬜ | |
+| Hierarchy explorer screen | ◐ | **Built (ADR 0015):** Units screen for everyone, one tab each for circles, sectors and BVs, with leader and counts; each unit opens its members (names and roles). **Missing:** the two leadership posts at the top, drill-down to members |
 | Family graph view (Cytoscape.js) | ⬜ | Cytoscape is a new dependency: ask first |
 | Groups list and detail screens | ⬜ | |
 
@@ -143,6 +143,7 @@ Status legend:
 | Coverage gates: 85% domain/services, 75% web (§10) | ⬜ | |
 | E2E: all seven journeys, desktop + 360 px, axe (§10) | ◐ | Journey 5 only |
 | WCAG 2.1 AA, 360 px first (§7) | ◐ | Ongoing, per screen |
+| Look and feel: devotional palette; the temple supplies logo and colours (§7) | ◐ | **Staging branding** (`feat/brand-iskcon-look`, ADR 0014): temple maroon/coral, Noto Serif headings, mantra strip, logo, darśana photo on sign-in, Founder-Ācārya footer; swap contract in `apps/web/public/brand/README.md`. **Pending:** the temple's original files (SVG logo, photo) for production |
 
 ## 5. Proposed sequence
 
@@ -189,8 +190,8 @@ Status legend:
 | Question (master spec §2) | Blocks |
 | --- | --- |
 | Q1 Bhakti Steps meaning | D2 (seeding the indicator) |
-| Q2 Leaders edit contact details? | B2 / any leader edit of members (ADR 0011 keeps it closed) |
-| Q3 More than one BV at a time? | C3 (the current unique index assumes one) |
+| ~~Q2 Leaders edit contact details?~~ | **Answered (ADR 0015):** leaders edit all fields of members in scope |
+| ~~Q3 More than one BV at a time?~~ | **Answered (ADR 0015):** one active BV; `membership_one_active_bv` already enforces it |
 | Q4 Domain + DNS owner | E3 |
 | Q5 Data-protection contact | E2 |
 | Q6 First two administrators | E5 (and the production bootstrap of the first admin user) |

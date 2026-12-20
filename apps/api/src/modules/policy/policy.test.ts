@@ -34,8 +34,20 @@ describe('authorize', () => {
     expect(authorize(member, 'member.update', udupiPerson)).toBe(false);
   });
 
-  it('keeps leaders from editing contact details until Q2 is answered', () => {
-    expect(authorize(dwarkaLeader, 'member.update', memberProfile)).toBe(false);
+  it('lets a leader edit members in their scope, and only those (Q2, ADR 0015)', () => {
+    expect(authorize(dwarkaLeader, 'member.update', memberProfile)).toBe(true);
+    expect(authorize(dwarkaLeader, 'member.update', udupiPerson)).toBe(false);
+  });
+
+  it('lets everyone see the unit tree and its member names (ADR 0015)', () => {
+    for (const actor of [member, dwarkaLeader, admin]) {
+      expect(authorize(actor, 'unit.list')).toBe(true);
+      expect(authorize(actor, 'unit.members')).toBe(true);
+    }
+  });
+
+  it('still keeps full profiles scoped: a member cannot read another member', () => {
+    expect(authorize(member, 'member.read', udupiPerson)).toBe(false);
   });
 
   it('denies by default: user management is admin-only', () => {
@@ -53,11 +65,12 @@ describe('authorize', () => {
 
 describe('capabilitiesFor', () => {
   it('gives each role the menus its permissions allow', () => {
-    expect(capabilitiesFor(member)).toEqual(['profile.view']);
-    expect(capabilitiesFor(dwarkaLeader)).toEqual(['profile.view', 'members.view']);
+    expect(capabilitiesFor(member)).toEqual(['profile.view', 'units.view']);
+    expect(capabilitiesFor(dwarkaLeader)).toEqual(['profile.view', 'members.view', 'units.view']);
     expect(capabilitiesFor(admin)).toEqual([
       'profile.view',
       'members.view',
+      'units.view',
       'members.create',
       'users.manage',
       'audit.view',
