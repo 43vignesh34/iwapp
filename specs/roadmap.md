@@ -87,7 +87,7 @@ Status legend:
 | --- | --- | --- |
 | `org_unit` tree: Circle → Sector → BV, kind rules | ✅ | PR #1 (merged 2026-12-11), ADR 0013, migration 0003. Staging reseeded in the new shape. **Follow-ups:** a contract migration `VALIDATE CONSTRAINT org_unit_parent_kind_rule`; fix the stale "sectors (parent NULL)" comment in `db/src/schema/hierarchy.ts` |
 | Leadership posts (Program Director, Supervising Preacher) | 🔍 | PR #2 |
-| Leader required, enforced at commit | 🔍 | PR #3, ADR 0014 |
+| Leader required, enforced at commit | 🔍 | PR #3, ADR 0016 |
 | Leader scopes (recursive CTE, per request) | ✅ | `hierarchy/repo.ts`, `plugins/actor-scope.ts` |
 | Hierarchy API: `/units` tree with counts, create a unit with its leader, rename, move, archive, **handover** (journeys 1, 7) | ◐ | **Built (ADR 0015):** read-only `GET /units`, open to every signed-in user, flat with parent, leader and roll-up member count. **Missing:** create with leader, rename, move, archive, handover |
 | `/units/{id}/members?depth=all` | ◐ | **Built (ADR 0015):** direct members, basic details (display name, role), open to every signed-in user, cursor-paginated. **Missing:** `depth=all` |

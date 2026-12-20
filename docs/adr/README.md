@@ -19,3 +19,4 @@ Each ADR records one decision: the context, what we decided and what follows fro
 | [0013](0013-hierarchy-leadership.md)          | Hierarchy: Circle → Sector → BV, and leadership posts             | Accepted |
 | [0014](0014-brand-look-and-assets.md)         | ISKCON Whitefield look and feel, swappable brand assets           | Accepted |
 | [0015](0015-units-screen-and-leader-edits.md) | Units open to all (basic details), one BV (Q3), leader edits (Q2) | Accepted |
+| [0016](0016-leader-required.md)               | Every level has a leader: deferred constraint triggers            | Accepted |
