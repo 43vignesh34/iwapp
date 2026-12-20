@@ -61,9 +61,9 @@ Status legend:
 | Observability wiring: browser (Faro) | ⏸ | Deferred to M1 (ADR 0006 #5) |
 | Google sign-in, sessions, refresh, logout, CSRF | ✅ | `modules/auth`, ADR 0010 |
 | Test identity provider (§10) | ✅ | `modules/auth/test-idp.ts` |
-| **Users and invites: API** | ◐ | `GET /users`, `POST /users`, `GET /users/:id` (admin-only, `user.view`; moved from `rescue/users-work`, with matrix rows and tests). **Missing:** the list doesn't meet the §7 cursor convention; search (A2) |
-| **Users and invites: Admin screen** (§7 "Admin: users") | 📝 | `specs/features/admin-users.md` (draft, untracked; needs re-verification). Placeholder `UsersPage` today |
-| **Disable user, revoking all sessions** (§6 line 229) | ⬜ | Not specified or built. See OPEN-7 in admin-users |
+| **Users and invites: API** | ◐ | `GET /users`, `POST /users`, `GET /users/:id` (admin-only today; PR #13). **Missing (A2):** cursor list, search, leaders in scope (ADR 0017) |
+| **Users and invites: Admin screen** (§7 "Admin: users") | 📝 | `specs/features/admin-users.md` (re-verified 2026-12-20; decisions in ADR 0017). Placeholder `UsersPage` today |
+| **Disable user, revoking all sessions** (§6 line 229) | ⬜ | A3, the very next feature after A2 (ADR 0017 #8). Must decide whether leaders may disable |
 | Policy engine skeleton, `authorize()`, `/me` capabilities | ✅ | `modules/policy`, ADR 0011 |
 | Permission matrix + endpoint coverage test | ✅ | `apps/api/test/permission-matrix.int.test.ts` |
 | Seed generator v1 | ✅ | `packages/seed`. Builds Circle → Sector → BV (3 × 3 × 4 = 48 units) since PR #1 |
@@ -156,9 +156,9 @@ Status legend:
 
 | # | Increment | Closes | Depends on |
 | --- | --- | --- | --- |
-| **A0** | Review and merge PRs #1 → #2 → #3; move the users work to its own branch. **Progress:** #1, #2, #3 ✅ merged (#2 and #3 on 2026-12-20). **Left:** the users work is safe on `rescue/users-work`, not yet on `feat/m0-admin-users` | Housekeeping | — |
+| **A0** | Review and merge PRs #1 → #2 → #3; move the users work to its own branch. **Progress:** ✅ done (#2, #3, #13 merged 2026-12-20) | Housekeeping | — |
 | **A1** | CI: add lint, typecheck, format and dependency review to `ci.yml`; rename the job; turn on branch protection for `main` requiring green CI (a GitHub setting the developer changes). **Progress:** ✅ done (PR #7 merged 2026-12-13; branch protection on, admins included) | M0 CI | — |
-| **A2** | Admin → Users: list/search/detail/add (`specs/features/admin-users.md`, after its re-verification) | M0 users | A0 |
+| **A2** | Users: list/search/detail/add, for admins and leaders in scope (`specs/features/admin-users.md`, ADR 0017) | M0 users | A0 |
 | **A3** | Disable a user + revoke sessions; Admin → Users "Disable" | M0 users, §6 line 229 | A2 |
 | **A4** | `Idempotency-Key` middleware for POSTs | Cross-cutting | — |
 | — | **M0 complete** | | |
@@ -217,4 +217,6 @@ Status legend:
 | Every signed-in user sees the unit tree and each unit's members' names and roles (spec A5, D5 and §6 amended) | ADR 0015 |
 | Leaders edit all profile fields of members in scope (Q2 answered; spec §6 amended) | ADR 0015 |
 | Module named `users`; the master spec §4 says `admin` | **No ADR yet** |
-| `UsersPage` placeholder says "M1"; the master spec says M0 | **No ADR yet** (admin-users OPEN-1) |
+| `UsersPage` placeholder says "M1"; the master spec says M0 (it's M0; the placeholder goes in A2) | ADR 0017 #10 |
+| Leaders view and add logins for members in scope; only admins grant Admin (spec D2, §6 amended) | ADR 0017 |
+| The users module reads `person` in a join (reads only, never writes) | ADR 0017 #7 |
