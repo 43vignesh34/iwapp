@@ -1,6 +1,6 @@
 # IWApp MVP Technical Specification
 
-ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) and 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
+ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) and 2026-12-20 (leaders add users in scope, ADR 0017) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
 > The shared Claude doc is the master copy; this file is the snapshot Claude Code builds from.
 
 ## 1. Summary and decisions for approval
@@ -12,7 +12,7 @@ The build can start once these decisions are approved:
 | \#  | Decision               | Recommendation                                                                                                                                                      | Main alternative                                                                             |
 |-----|------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | D1  | Database               | One database: Postgres. Hierarchy, family and course questions use joins and recursive queries. Neo4j is deferred to a later phase, if needed.                      | Postgres plus a Neo4j graph copy (earlier draft), or Neo4j only                              |
-| D2  | Sign-in                | Google sign-in only. An admin invites each user by email and links them to a member profile.                                                                        | Phone OTP in a later phase; the temple pays per SMS sent (rate to be quoted by the provider) |
+| D2  | Sign-in                | Google sign-in only. An admin, or a leader for members in their scope, adds each user by email and links them to a member profile (amended 20 Dec, ADR 0017).     | Phone OTP in a later phase; the temple pays per SMS sent (rate to be quoted by the provider) |
 | D3  | Hosting                | Free tiers across providers, all in or near the Singapore region (section 8)                                                                                        | One Oracle Cloud Always Free VM running everything in Docker                                 |
 | D4  | Repository             | One monorepo `iwapp` (pnpm + Turborepo) with web, api and shared packages; private GitHub repo                                                                      | Separate repos per app                                                                       |
 | D5  | Who can see what       | Admins see everything. Leaders see their own unit and everything under it. The Program Director and Supervising Preacher see the whole tree. Members see their own profile and family. Field-level visibility follows member consent. | Leaders see the whole directory                                                              |
@@ -222,7 +222,7 @@ Access is denied unless a rule allows it. Each rule combines a role, a scope and
 
 - Sign-in uses Google Identity Services. The API verifies the Google ID token (audience, issuer, expiry), matches the verified email to an invited `app_user`, and stores the Google `sub` for later logins.
 
-- A Google account that hasn't been invited gets “Ask an admin to invite you”. No account is created automatically.
+- A Google account that hasn't been added gets “Ask your leader or an admin to add you”. No account is created automatically.
 
 - After sign-in, the API issues its own session: a 15-minute access JWT and a rotating 14-day refresh token. Both are `HttpOnly`, `Secure`, `SameSite=Strict` cookies, with a CSRF double-submit token on writes.
 
@@ -240,7 +240,8 @@ Access is denied unless a rule allows it. Each rule combines a role, a scope and
 | Manage hierarchy and groups                      | Yes                                 | Groups they own (add or remove members, sessions, attendance)        | No                                 |
 | Record progress and attendance                   | Yes                                 | In scope                                                             | Own progress (if enabled)          |
 | Family links                                     | Yes                                 | In scope                                                             | Request a link (an admin approves) |
-| Export CSV, import, view audit log, manage users | Yes                                 | No                                                                   | No                                 |
+| View and add users (logins) (ADR 0017)           | Yes, including granting Admin       | For members in scope; never grants Admin                             | No                                 |
+| Export CSV, import, view audit log               | Yes                                 | No                                                                   | No                                 |
 
 A leader's scope is every unit they lead, with all units below it, plus every group they own. The Program Director and Supervising Preacher are leaders whose scope is every unit. They have the same rights as the Leader column, across the whole tree, but not Admin rights such as managing the hierarchy, export or the audit log. Scope is worked out in Postgres on each request and cached for the length of that request.
 
