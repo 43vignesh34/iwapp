@@ -9,10 +9,13 @@ import {
 } from '@tanstack/react-router';
 import { meQuery } from './features/auth/api';
 import { SignInPage } from './features/auth/SignInPage';
-import { MemberPage, MembersPage, ProfilePage, UsersPage } from './features/members/pages';
+import { useCallback } from 'react';
+import { MemberPage, MembersPage, ProfilePage } from './features/members/pages';
 import { AppLayout } from './features/shell/AppLayout';
 import { UnitMembersPage } from './features/units/UnitMembersPage';
 import { UnitsPage } from './features/units/UnitsPage';
+import { UserPage } from './features/users/UserPage';
+import { UsersPage } from './features/users/UsersPage';
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -96,10 +99,34 @@ const unitRoute = createRoute({
 const usersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/admin/users',
+  // The search lives in the URL (?q=radha), so Back and bookmarks keep it.
+  validateSearch: (search: Record<string, unknown>): { q?: string } =>
+    typeof search.q === 'string' && search.q !== '' ? { q: search.q } : {},
   beforeLoad: ({ context }) => {
     if (!context.me.capabilities.includes('users.manage')) throw redirect({ to: '/profile' });
   },
-  component: UsersPage,
+  component: function UsersRouteComponent() {
+    const { q = '' } = usersRoute.useSearch();
+    const navigate = usersRoute.useNavigate();
+    // replace: typing shouldn't add one history entry per keystroke.
+    const onSearch = useCallback(
+      (next: string) => void navigate({ search: next ? { q: next } : {}, replace: true }),
+      [navigate],
+    );
+    return <UsersPage q={q} onSearch={onSearch} />;
+  },
+});
+
+const userRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/admin/users/$id',
+  beforeLoad: ({ context }) => {
+    if (!context.me.capabilities.includes('users.manage')) throw redirect({ to: '/profile' });
+  },
+  component: function UserRouteComponent() {
+    const { id } = userRoute.useParams();
+    return <UserPage id={id} />;
+  },
 });
 
 const routeTree = rootRoute.addChildren([
@@ -112,6 +139,7 @@ const routeTree = rootRoute.addChildren([
     unitsRoute,
     unitRoute,
     usersRoute,
+    userRoute,
   ]),
 ]);
 
