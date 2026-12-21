@@ -25,5 +25,8 @@ export async function expectAccessible(page: Page) {
   const serious = results.violations.filter(
     (v) => v.impact === 'serious' || v.impact === 'critical',
   );
-  expect(serious.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  // Name the failing elements too, so a failure says WHERE, not only which rule.
+  expect(
+    serious.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+  ).toEqual([]);
 }

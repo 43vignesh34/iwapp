@@ -3,6 +3,7 @@ import {
   Anchor,
   Badge,
   Button,
+  Group,
   Loader,
   Stack,
   Table,
@@ -36,7 +37,10 @@ export function UsersPage({ q, onSearch }: Props) {
 
   return (
     <Stack maw={960}>
-      <Title order={2}>Users with app access</Title>
+      <Group justify="space-between" align="center">
+        <Title order={2}>Users with app access</Title>
+        <Button renderRoot={(props) => <Link to="/admin/users/new" {...props} />}>Add user</Button>
+      </Group>
       <Text c="dimmed" size="sm">
         Members who can sign in to IWApp. Everyone else is on the Members page only.
       </Text>

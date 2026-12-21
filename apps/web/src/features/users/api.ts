@@ -1,5 +1,10 @@
-import { UserDetailSchema, UserListResponseSchema } from '@iwapp/shared';
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import {
+  UserDetailSchema,
+  UserListResponseSchema,
+  type InviteUserBody,
+  type UserDetail,
+} from '@iwapp/shared';
+import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 
 export const userKeys = {
@@ -29,3 +34,11 @@ export const userQuery = (id: string) =>
     // A 403/404 won't fix itself on retry; show the message straight away.
     retry: false,
   });
+
+/** Adds a login (POST /users). Nothing is emailed: the adder tells the person to sign in. */
+export async function addUser(queryClient: QueryClient, body: InviteUserBody): Promise<UserDetail> {
+  const user = await api('/users', { method: 'POST', body, schema: UserDetailSchema });
+  queryClient.setQueryData(userKeys.detail(user.id), user);
+  await queryClient.invalidateQueries({ queryKey: [...userKeys.all, 'list'] });
+  return user;
+}
