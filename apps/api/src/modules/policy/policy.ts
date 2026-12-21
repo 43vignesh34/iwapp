@@ -30,7 +30,8 @@ export type Action =
   | 'unit.members'
   | 'user.list'
   | 'user.invite'
-  | 'user.view';
+  | 'user.view'
+  | 'user.grantAdmin';
 
 type Rule = (actor: PolicyActor, resource: PersonResource | undefined) => boolean;
 
@@ -57,7 +58,12 @@ const RULES: Partial<Record<Action, Rule>> = {
   // personal fields. Anything more goes through member.read, which stays scoped.
   'unit.list': () => true,
   'unit.members': () => true,
-  // 'user.list', 'user.invite' and 'user.view': no rule, so admin-only.
+  // Logins (ADR 0017): leaders see and add logins for people in their scope, the same scope as
+  // member.read. The list query filters by scope; these rules guard one login or one person.
+  'user.list': (actor) => isLeader(actor),
+  'user.view': (actor, resource) => inScope(actor, resource),
+  'user.invite': (actor, resource) => inScope(actor, resource),
+  // 'user.grantAdmin': no rule, so admin-only. Only an admin can make someone an admin.
 };
 
 export function authorize(actor: PolicyActor, action: Action, resource?: PersonResource): boolean {
@@ -71,6 +77,8 @@ export function capabilitiesFor(actor: PolicyActor): Capability[] {
   const caps: Capability[] = ['profile.view'];
   if (authorize(actor, 'member.list')) caps.push('members.view');
   if (authorize(actor, 'unit.list')) caps.push('units.view');
-  if (actor.isAdmin) caps.push('members.create', 'users.manage', 'audit.view');
+  if (authorize(actor, 'user.list')) caps.push('users.manage');
+  if (authorize(actor, 'user.grantAdmin')) caps.push('users.grantAdmin');
+  if (actor.isAdmin) caps.push('members.create', 'audit.view');
   return caps;
 }

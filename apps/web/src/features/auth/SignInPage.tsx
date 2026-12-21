@@ -31,7 +31,7 @@ const TEST_ACCOUNTS = [
 
 function messageFor(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.code === 'NOT_INVITED') return 'Ask an admin to invite you.';
+    if (error.code === 'NOT_INVITED') return 'Ask your leader or an admin to add you.';
     if (error.code === 'ACCOUNT_DISABLED') return 'This account has been disabled.';
     return error.message;
   }

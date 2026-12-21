@@ -17,7 +17,8 @@ export const CapabilitySchema = z.enum([
   'members.view', // the member list (leaders, within scope; admins)
   'members.create',
   'units.view', // the Units screen (everyone signed in, ADR 0015)
-  'users.manage', // invite and disable users (admins)
+  'users.manage', // the Users screen: view and add logins (admins; leaders in scope, ADR 0017)
+  'users.grantAdmin', // tick "Admin" when adding a login (admins only, ADR 0017)
   'audit.view', // the audit log (admins)
 ]);
 export type Capability = z.infer<typeof CapabilitySchema>;

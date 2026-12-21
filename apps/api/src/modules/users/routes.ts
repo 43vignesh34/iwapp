@@ -1,10 +1,15 @@
+import {
+  InviteUserBodySchema,
+  UserDetailSchema,
+  UserListQuerySchema,
+  UserListResponseSchema,
+} from '@iwapp/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../errors.ts';
-import { InviteUserBodySchema, UserSchema } from './schemas.ts';
 import { getUser, inviteUser, listUsers } from './service.ts';
 
-/** /api/v1/users: admin user management. Every rule lives in the service via authorize(). */
+/** /api/v1/users: logins. Admins see all; leaders their scope (ADR 0017). Rules: authorize(). */
 export const usersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
   const ctxOf = (request: {
     actor: Parameters<typeof inviteUser>[1]['actor'] | null;
@@ -16,8 +21,14 @@ export const usersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
 
   app.get(
     '/users',
-    { schema: { tags: ['users'], response: { 200: z.object({ items: z.array(UserSchema) }) } } },
-    async (request) => ({ items: await listUsers(app.db, ctxOf(request)) }),
+    {
+      schema: {
+        tags: ['users'],
+        querystring: UserListQuerySchema,
+        response: { 200: UserListResponseSchema },
+      },
+    },
+    async (request) => listUsers(app.db, ctxOf(request), request.query),
   );
 
   app.post(
@@ -26,7 +37,7 @@ export const usersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
       schema: {
         tags: ['users'],
         body: InviteUserBodySchema,
-        response: { 201: UserSchema },
+        response: { 201: UserDetailSchema },
       },
     },
     async (request, reply) => {
@@ -41,7 +52,7 @@ export const usersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
       schema: {
         tags: ['users'],
         params: z.object({ id: z.uuid() }),
-        response: { 200: UserSchema },
+        response: { 200: UserDetailSchema },
       },
     },
     async (request) => getUser(app.db, ctxOf(request), request.params.id),

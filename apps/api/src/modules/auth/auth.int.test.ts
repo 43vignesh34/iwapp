@@ -57,7 +57,7 @@ describe('sign-in (test identity provider)', () => {
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({
       code: 'NOT_INVITED',
-      detail: 'Ask an admin to invite you.',
+      detail: 'Ask your leader or an admin to add you.',
     });
     const rows = await ctx.database.db
       .select()
