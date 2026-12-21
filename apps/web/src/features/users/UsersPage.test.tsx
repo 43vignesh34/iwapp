@@ -55,6 +55,9 @@ describe('the Users list', () => {
     server.use(handlers.me(leader), usersApi());
     renderAt('/admin/users');
 
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Users with app access' }),
+    ).toBeInTheDocument();
     const radha = (await screen.findByRole('rowheader', { name: /Radha/ })).closest('tr');
     const gopal = screen.getByRole('rowheader', { name: /Gopal/ }).closest('tr');
     if (!radha || !gopal) throw new Error('rows missing');

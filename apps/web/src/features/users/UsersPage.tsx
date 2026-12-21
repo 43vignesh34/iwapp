@@ -36,9 +36,9 @@ export function UsersPage({ q, onSearch }: Props) {
 
   return (
     <Stack maw={960}>
-      <Title order={2}>Users</Title>
+      <Title order={2}>Users with app access</Title>
       <Text c="dimmed" size="sm">
-        People who can sign in to IWApp.
+        Members who can sign in to IWApp. Everyone else is on the Members page only.
       </Text>
       <TextInput
         label="Search"
