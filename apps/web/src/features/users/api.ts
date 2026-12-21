@@ -35,9 +35,21 @@ export const userQuery = (id: string) =>
     retry: false,
   });
 
-/** Adds a login (POST /users). Nothing is emailed: the adder tells the person to sign in. */
-export async function addUser(queryClient: QueryClient, body: InviteUserBody): Promise<UserDetail> {
-  const user = await api('/users', { method: 'POST', body, schema: UserDetailSchema });
+/**
+ * Adds a login (POST /users). Nothing is emailed: the adder tells the person to sign in.
+ * `idempotencyKey`: the same key for a retry of the same add, so it can't happen twice.
+ */
+export async function addUser(
+  queryClient: QueryClient,
+  body: InviteUserBody,
+  idempotencyKey?: string,
+): Promise<UserDetail> {
+  const user = await api('/users', {
+    method: 'POST',
+    body,
+    idempotencyKey,
+    schema: UserDetailSchema,
+  });
   queryClient.setQueryData(userKeys.detail(user.id), user);
   await queryClient.invalidateQueries({ queryKey: [...userKeys.all, 'list'] });
   return user;

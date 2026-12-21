@@ -140,6 +140,38 @@ describe('Add user', () => {
     expect(input).toHaveAccessibleDescription(expect.stringContaining(message) as string);
   });
 
+  it('sends the same Idempotency-Key when retrying the same add, a new one when it changes', async () => {
+    const keys: (string | null)[] = [];
+    server.use(
+      handlers.me(leader),
+      // MSW tries handlers in the order listed, so this one sees the request first. It returns
+      // nothing, which falls through to the next match (the stub's 503).
+      http.post('*/api/v1/users', ({ request }) => {
+        keys.push(request.headers.get('idempotency-key'));
+      }),
+      ...api(() => problem(503, 'SERVICE_UNAVAILABLE')),
+    );
+    renderForm();
+    await pickRadha();
+    await screen.findByDisplayValue('radha.k@yahoo.com');
+    const press = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Add user' }));
+      await screen.findByRole('alert');
+    };
+
+    await press();
+    await press(); // the same values again: a retry
+    const email = screen.getByRole('textbox', { name: 'Login email' });
+    await userEvent.clear(email);
+    await userEvent.type(email, 'radha@gmail.com');
+    await press(); // a different request now
+
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
   it('explains a 403 at the top of the form', async () => {
     server.use(handlers.me(leader), ...api(() => problem(403, 'FORBIDDEN')));
     renderForm();

@@ -27,13 +27,19 @@ function readCookie(name: string): string | undefined {
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-function headersFor(method: string, ifMatch?: number, hasBody?: boolean): Headers {
+function headersFor(
+  method: string,
+  ifMatch?: number,
+  hasBody?: boolean,
+  idempotencyKey?: string,
+): Headers {
   const headers = new Headers({ accept: 'application/json' });
   if (hasBody) headers.set('content-type', 'application/json');
   // CSRF double submit: copy the readable iw_csrf cookie into the header on writes.
   const csrf = readCookie(SESSION_COOKIES.csrf);
   if (UNSAFE.has(method) && csrf) headers.set(CSRF_HEADER, csrf);
   if (ifMatch !== undefined) headers.set('if-match', `"${String(ifMatch)}"`);
+  if (idempotencyKey !== undefined) headers.set('idempotency-key', idempotencyKey);
   return headers;
 }
 
@@ -61,6 +67,11 @@ export interface RequestOptions<S extends z.ZodType | undefined> {
   body?: unknown;
   /** The version being edited; sent as If-Match. */
   ifMatch?: number;
+  /**
+   * Same key on every retry of one create, so it happens once (ADR 0019). The retry after a
+   * refreshed session below reuses it too.
+   */
+  idempotencyKey?: string;
   /** Validates the response body. The same schemas the API serialises with (@iwapp/shared). */
   schema?: S;
 }
@@ -80,7 +91,12 @@ export async function api<S extends z.ZodType | undefined = undefined>(
   const send = () =>
     fetch(`/api/v1${path}`, {
       method,
-      headers: headersFor(method, options.ifMatch, options.body !== undefined),
+      headers: headersFor(
+        method,
+        options.ifMatch,
+        options.body !== undefined,
+        options.idempotencyKey,
+      ),
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
 
