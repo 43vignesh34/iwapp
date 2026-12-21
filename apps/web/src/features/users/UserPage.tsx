@@ -11,7 +11,7 @@ const backToList = (
 );
 
 /** One login: who it belongs to, its status and when it was last used. */
-export function UserPage({ id }: { id: string }) {
+export function UserPage({ id, justAdded = false }: { id: string; justAdded?: boolean }) {
   const user = useQuery(userQuery(id));
   if (user.isPending) return <Loader aria-label="Loading user" />;
   if (user.error) {
@@ -40,6 +40,13 @@ export function UserPage({ id }: { id: string }) {
   return (
     <Stack maw={560}>
       {backToList}
+      {justAdded && (
+        // Nothing is emailed (ADR 0017 #5): this tells the adder what to do next.
+        // No `title`: Mantine's green title text on the pale green box fails WCAG contrast (axe).
+        <Alert color="green" role="status">
+          <strong>Added.</strong> Ask {u.displayName} to sign in with Google using {u.email}.
+        </Alert>
+      )}
       <Group gap="xs">
         <Title order={2}>{u.displayName}</Title>
         {u.isAdmin && <Badge variant="outline">Admin</Badge>}

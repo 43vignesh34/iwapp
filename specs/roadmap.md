@@ -62,7 +62,7 @@ Status legend:
 | Google sign-in, sessions, refresh, logout, CSRF | ✅ | `modules/auth`, ADR 0010 |
 | Test identity provider (§10) | ✅ | `modules/auth/test-idp.ts` |
 | **Users and invites: API** | ✅ | `GET /users` (cursor list; search by name, login email or partial phone, within scope), `GET /users/:id` (with name and locality), `POST /users` (leaders in scope; only admins grant Admin). ADR 0017; A2 PR 1 (`feat/m0-users-api`). Matrix rows and integration tests, including the simultaneous-add race |
-| **Users and invites: Admin screen** (§7 "Admin: users") | ◐ | `specs/features/admin-users.md`, ADR 0017. **Built (A2 PR 2):** list with search in the URL, Load more, detail page; leaders see their scope. **Missing (A2 PR 3):** Add user form, E2E |
+| **Users and invites: Admin screen** (§7 "Admin: users") | ✅ | `specs/features/admin-users.md`, ADR 0017. "Users with app access": list with search in the URL, Load more, detail page (PR #16); Add user form with scoped member picker, prefilled email, admin-only Admin checkbox, errors by field; E2E: a BV leader adds a login, desktop + 360 px, axe (A2 PR 3) |
 | **Disable user, revoking all sessions** (§6 line 229) | ⬜ | A3, the very next feature after A2 (ADR 0017 #8). Must decide whether leaders may disable |
 | Policy engine skeleton, `authorize()`, `/me` capabilities | ✅ | `modules/policy`, ADR 0011 |
 | Permission matrix + endpoint coverage test | ✅ | `apps/api/test/permission-matrix.int.test.ts` |
@@ -158,7 +158,7 @@ Status legend:
 | --- | --- | --- | --- |
 | **A0** | Review and merge PRs #1 → #2 → #3; move the users work to its own branch. **Progress:** ✅ done (#2, #3, #13 merged 2026-12-20) | Housekeeping | — |
 | **A1** | CI: add lint, typecheck, format and dependency review to `ci.yml`; rename the job; turn on branch protection for `main` requiring green CI (a GitHub setting the developer changes). **Progress:** ✅ done (PR #7 merged 2026-12-13; branch protection on, admins included) | M0 CI | — |
-| **A2** | Users: list/search/detail/add, for admins and leaders in scope (`specs/features/admin-users.md`, ADR 0017) | M0 users | A0 |
+| **A2** | Users: list/search/detail/add, for admins and leaders in scope (`specs/features/admin-users.md`, ADR 0017). **Progress:** ✅ done (PRs #14, #15, #16 and A2 PR 3) | M0 users | A0 |
 | **A3** | Disable a user + revoke sessions; Admin → Users "Disable" | M0 users, §6 line 229 | A2 |
 | **A4** | `Idempotency-Key` middleware for POSTs | Cross-cutting | — |
 | — | **M0 complete** | | |

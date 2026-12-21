@@ -92,3 +92,36 @@ test('signing out returns to the sign-in page, and the session is gone', async (
   await page.goto('/profile');
   await expect(page).toHaveURL(/\/sign-in$/);
 });
+
+test('a BV leader adds a login for someone in their BV (ADR 0017)', async ({ page }, testInfo) => {
+  await signInAs(page, 'BV leader (Dwarka)');
+  await openMenu(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click();
+  await expect(page.getByRole('heading', { name: 'Users with app access' })).toBeVisible();
+  await page.getByRole('link', { name: 'Add user' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Add user' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /Admin/ })).toHaveCount(0); // leaders never grant Admin
+  await page.getByRole('combobox', { name: 'Member' }).click();
+  // The picker shows only the leader's scope: every option is in Dwarka. Skip the test accounts
+  // (they already have logins), and give each viewport its own person: both run on one database.
+  const options = page
+    .getByRole('option')
+    .filter({ hasText: 'Dwarka Bhakti Vriksha' })
+    .filter({ hasNotText: /^(Member|Leader) \(/ });
+  const choice = options.nth(testInfo.project.name === 'desktop' ? 0 : 1);
+  const name = ((await choice.textContent()) ?? '').replace(/ \(.*\)$/, '');
+  await choice.click();
+  const email = `e2e-${testInfo.project.name}@iwapp.test`;
+  await page.getByRole('textbox', { name: 'Login email' }).fill(email);
+  await page.getByRole('button', { name: 'Add user' }).click();
+
+  await expect(page.getByRole('status')).toContainText(
+    `Ask ${name} to sign in with Google using ${email}.`,
+  );
+  await expect(page.getByText('invited')).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('link', { name: 'Back to Users' }).click();
+  await expect(page.getByRole('row').filter({ hasText: email })).toContainText('invited');
+});

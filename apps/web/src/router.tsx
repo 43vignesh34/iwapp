@@ -14,6 +14,7 @@ import { MemberPage, MembersPage, ProfilePage } from './features/members/pages';
 import { AppLayout } from './features/shell/AppLayout';
 import { UnitMembersPage } from './features/units/UnitMembersPage';
 import { UnitsPage } from './features/units/UnitsPage';
+import { AddUserForm } from './features/users/AddUserForm';
 import { UserPage } from './features/users/UserPage';
 import { UsersPage } from './features/users/UsersPage';
 
@@ -117,15 +118,38 @@ const usersRoute = createRoute({
   },
 });
 
+// A static path wins over $id, so /admin/users/new never reaches the detail route.
+const addUserRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/admin/users/new',
+  beforeLoad: ({ context }) => {
+    if (!context.me.capabilities.includes('users.manage')) throw redirect({ to: '/profile' });
+  },
+  component: function AddUserRouteComponent() {
+    const navigate = addUserRoute.useNavigate();
+    return (
+      <AddUserForm
+        onAdded={(id) =>
+          void navigate({ to: '/admin/users/$id', params: { id }, search: { added: true } })
+        }
+      />
+    );
+  },
+});
+
 const userRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/admin/users/$id',
+  // ?added=true right after Add user, to show "Ask them to sign in".
+  validateSearch: (search: Record<string, unknown>): { added?: boolean } =>
+    search.added === true || search.added === 'true' ? { added: true } : {},
   beforeLoad: ({ context }) => {
     if (!context.me.capabilities.includes('users.manage')) throw redirect({ to: '/profile' });
   },
   component: function UserRouteComponent() {
     const { id } = userRoute.useParams();
-    return <UserPage id={id} />;
+    const { added = false } = userRoute.useSearch();
+    return <UserPage id={id} justAdded={added} />;
   },
 });
 
@@ -139,6 +163,7 @@ const routeTree = rootRoute.addChildren([
     unitsRoute,
     unitRoute,
     usersRoute,
+    addUserRoute,
     userRoute,
   ]),
 ]);
