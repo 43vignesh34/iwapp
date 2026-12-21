@@ -93,7 +93,9 @@ test('signing out returns to the sign-in page, and the session is gone', async (
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
-test('a BV leader adds a login for someone in their BV (ADR 0017)', async ({ page }, testInfo) => {
+test('a BV leader adds a login in their BV, disables it and enables it again (ADR 0017, 0018)', async ({
+  page,
+}, testInfo) => {
   await signInAs(page, 'BV leader (Dwarka)');
   await openMenu(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click();
@@ -121,6 +123,17 @@ test('a BV leader adds a login for someone in their BV (ADR 0017)', async ({ pag
   );
   await expect(page.getByText('invited')).toBeVisible();
   await expectAccessible(page);
+
+  // Disable needs a confirm (the dialog is checked for accessibility too); Enable doesn't.
+  await page.getByRole('button', { name: 'Disable' }).click();
+  const dialog = page.getByRole('dialog', { name: `Disable ${name}'s login?` });
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Disable' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('disabled', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Enable' }).click();
+  // They never signed in, so enabling puts the login back to invited.
+  await expect(page.getByText('invited', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Back to Users' }).click();
   await expect(page.getByRole('row').filter({ hasText: email })).toContainText('invited');

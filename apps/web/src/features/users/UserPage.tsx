@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { ApiError } from '../../lib/api';
 import { userQuery } from './api';
 import { formatWhen, StatusBadge } from './format';
+import { StatusActions } from './StatusActions';
 
 const backToList = (
   <Anchor renderRoot={(props) => <Link to="/admin/users" {...props} />}>Back to Users</Anchor>
@@ -40,7 +41,7 @@ export function UserPage({ id, justAdded = false }: { id: string; justAdded?: bo
   return (
     <Stack maw={560}>
       {backToList}
-      {justAdded && (
+      {justAdded && u.status === 'invited' && (
         // Nothing is emailed (ADR 0017 #5): this tells the adder what to do next.
         // No `title`: Mantine's green title text on the pale green box fails WCAG contrast (axe).
         <Alert color="green" role="status">
@@ -51,6 +52,7 @@ export function UserPage({ id, justAdded = false }: { id: string; justAdded?: bo
         <Title order={2}>{u.displayName}</Title>
         {u.isAdmin && <Badge variant="outline">Admin</Badge>}
       </Group>
+      <StatusActions user={u} />
       <Table variant="vertical" withTableBorder>
         <Table.Tbody>
           {rows.map(([label, value]) => (
