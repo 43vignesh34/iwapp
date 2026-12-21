@@ -112,14 +112,3 @@ export function ProfilePage() {
   const { data: me } = useMe();
   return me ? <MemberById id={me.person.id} /> : null;
 }
-
-export function UsersPage() {
-  return (
-    <Stack maw={560}>
-      <Title order={2}>Users</Title>
-      <Text c="dimmed">
-        Inviting and managing users arrives in M1. The API endpoint exists already.
-      </Text>
-    </Stack>
-  );
-}

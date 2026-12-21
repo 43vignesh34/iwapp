@@ -62,7 +62,7 @@ Status legend:
 | Google sign-in, sessions, refresh, logout, CSRF | ✅ | `modules/auth`, ADR 0010 |
 | Test identity provider (§10) | ✅ | `modules/auth/test-idp.ts` |
 | **Users and invites: API** | ✅ | `GET /users` (cursor list; search by name, login email or partial phone, within scope), `GET /users/:id` (with name and locality), `POST /users` (leaders in scope; only admins grant Admin). ADR 0017; A2 PR 1 (`feat/m0-users-api`). Matrix rows and integration tests, including the simultaneous-add race |
-| **Users and invites: Admin screen** (§7 "Admin: users") | 📝 | `specs/features/admin-users.md` (re-verified 2026-12-20; decisions in ADR 0017). Placeholder `UsersPage` today |
+| **Users and invites: Admin screen** (§7 "Admin: users") | ◐ | `specs/features/admin-users.md`, ADR 0017. **Built (A2 PR 2):** list with search in the URL, Load more, detail page; leaders see their scope. **Missing (A2 PR 3):** Add user form, E2E |
 | **Disable user, revoking all sessions** (§6 line 229) | ⬜ | A3, the very next feature after A2 (ADR 0017 #8). Must decide whether leaders may disable |
 | Policy engine skeleton, `authorize()`, `/me` capabilities | ✅ | `modules/policy`, ADR 0011 |
 | Permission matrix + endpoint coverage test | ✅ | `apps/api/test/permission-matrix.int.test.ts` |
