@@ -7,24 +7,10 @@ import {
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../errors.ts';
+import { expectedVersion } from '../../if-match.ts';
 import { getMember, listMembers, updateMember, type Ctx } from './service.ts';
 
 const IdParams = z.object({ id: z.uuid() });
-
-/** `If-Match: "7"` (or `7`). Writes must say which version they're changing (CLAUDE.md → API). */
-function expectedVersion(header: string | undefined): number {
-  if (!header) {
-    throw new AppError(
-      'precondition_required',
-      'IF_MATCH_REQUIRED',
-      'Send If-Match with the version you are editing.',
-    );
-  }
-  const match = /^(?:W\/)?"?(\d+)"?$/.exec(header.trim());
-  if (!match?.[1])
-    throw new AppError('invalid', 'INVALID_IF_MATCH', 'If-Match must be a version number.');
-  return Number(match[1]);
-}
 
 /** HTTP only: parse, call the service, choose the status. No rules, no SQL. */
 export const membersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {

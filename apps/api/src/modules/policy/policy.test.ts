@@ -64,6 +64,13 @@ describe('authorize', () => {
     expect(authorize(member, 'user.invite', memberProfile)).toBe(false);
   });
 
+  it('lets leaders disable logins in their scope only; members never (ADR 0018)', () => {
+    expect(authorize(dwarkaLeader, 'user.disable', memberProfile)).toBe(true);
+    expect(authorize(dwarkaLeader, 'user.disable', udupiPerson)).toBe(false);
+    expect(authorize(member, 'user.disable', memberProfile)).toBe(false);
+    expect(authorize(admin, 'user.disable', udupiPerson)).toBe(true);
+  });
+
   it('lets only admins grant Admin (ADR 0017)', () => {
     expect(authorize(member, 'user.grantAdmin')).toBe(false);
     expect(authorize(dwarkaLeader, 'user.grantAdmin')).toBe(false);

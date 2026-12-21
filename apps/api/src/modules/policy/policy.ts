@@ -31,6 +31,7 @@ export type Action =
   | 'user.list'
   | 'user.invite'
   | 'user.view'
+  | 'user.disable'
   | 'user.grantAdmin';
 
 type Rule = (actor: PolicyActor, resource: PersonResource | undefined) => boolean;
@@ -63,7 +64,12 @@ const RULES: Partial<Record<Action, Rule>> = {
   'user.list': (actor) => isLeader(actor),
   'user.view': (actor, resource) => inScope(actor, resource),
   'user.invite': (actor, resource) => inScope(actor, resource),
-  // 'user.grantAdmin': no rule, so admin-only. Only an admin can make someone an admin.
+  // Whoever can add a login in scope can switch it off and on again (ADR 0018). Two more rules
+  // live in the service, because they need the login itself: an admin's login also needs
+  // user.grantAdmin, and nobody (admins included) may disable their own.
+  'user.disable': (actor, resource) => inScope(actor, resource),
+  // 'user.grantAdmin': no rule, so admin-only. Only an admin can make someone an admin, or
+  // disable an admin's login.
 };
 
 export function authorize(actor: PolicyActor, action: Action, resource?: PersonResource): boolean {

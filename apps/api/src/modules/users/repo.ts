@@ -98,10 +98,44 @@ export async function listUsers(db: DbOrTx, filter: UserListFilter) {
 /** One login with its member's details, for the detail page. */
 export async function getUserById(db: DbOrTx, id: string) {
   const [row] = await db
-    .select({ ...userColumns, createdAt: appUser.createdAt, locality: person.locality })
+    .select({
+      ...userColumns,
+      createdAt: appUser.createdAt,
+      locality: person.locality,
+      version: appUser.version,
+      // Enable needs to know whether they ever signed in. last_login_at, not google_sub: every
+      // sign-in sets it, whichever way they signed in.
+      hasSignedIn: sql<boolean>`${appUser.lastLoginAt} is not null`,
+    })
     .from(appUser)
     .innerJoin(person, eq(person.id, appUser.personId))
     .where(eq(appUser.id, id))
     .limit(1);
+  return row;
+}
+
+/**
+ * Optimistic locking: change the status only if the row is still at the version the client read.
+ * No row back means someone else changed it first (or it's gone).
+ */
+export async function setStatusIfVersion(
+  db: DbOrTx,
+  values: {
+    id: string;
+    expectedVersion: number;
+    status: 'invited' | 'active' | 'disabled';
+    updatedBy: string;
+  },
+) {
+  const [row] = await db
+    .update(appUser)
+    .set({
+      status: values.status,
+      updatedBy: values.updatedBy,
+      updatedAt: sql`now()`,
+      version: sql`${appUser.version} + 1`,
+    })
+    .where(and(eq(appUser.id, values.id), eq(appUser.version, values.expectedVersion)))
+    .returning({ id: appUser.id });
   return row;
 }

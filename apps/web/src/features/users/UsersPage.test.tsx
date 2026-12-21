@@ -18,6 +18,7 @@ const RADHA: UserDetail = {
   lastLoginAt: null,
   createdAt: '2026-12-20T10:00:00.000Z',
   locality: 'Hoodi',
+  version: 1,
 };
 const GOPAL = {
   ...RADHA,

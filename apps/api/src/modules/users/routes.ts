@@ -7,7 +7,10 @@ import {
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../errors.ts';
-import { getUser, inviteUser, listUsers } from './service.ts';
+import { etagOf, expectedVersion } from '../../if-match.ts';
+import { disableUser, enableUser, getUser, inviteUser, listUsers } from './service.ts';
+
+const IdParams = z.object({ id: z.uuid() });
 
 /** /api/v1/users: logins. Admins see all; leaders their scope (ADR 0017). Rules: authorize(). */
 export const usersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
@@ -42,21 +45,47 @@ export const usersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
     },
     async (request, reply) => {
       const user = await inviteUser(app.db, ctxOf(request), request.body);
-      return reply.code(201).send(user);
+      return reply.code(201).header('etag', etagOf(user.version)).send(user);
     },
   );
 
   app.get(
     '/users/:id',
-    {
-      schema: {
-        tags: ['users'],
-        params: z.object({ id: z.uuid() }),
-        response: { 200: UserDetailSchema },
-      },
+    { schema: { tags: ['users'], params: IdParams, response: { 200: UserDetailSchema } } },
+    async (request, reply) => {
+      const user = await getUser(app.db, ctxOf(request), request.params.id);
+      return reply.header('etag', etagOf(user.version)).send(user);
     },
-    async (request) => getUser(app.db, ctxOf(request), request.params.id),
   );
+
+  // Disable / enable a login (ADR 0018). Actions, not a PATCH: each has its own rule and side
+  // effects. No body; If-Match says which version you saw.
+  for (const [action, run] of [
+    ['disable', disableUser],
+    ['enable', enableUser],
+  ] as const) {
+    app.post(
+      `/users/:id/${action}`,
+      {
+        schema: {
+          tags: ['users'],
+          params: IdParams,
+          headers: z.object({ 'if-match': z.string().optional() }),
+          response: { 200: UserDetailSchema },
+        },
+      },
+      async (request, reply) => {
+        const ctx = ctxOf(request);
+        const user = await run(
+          app.db,
+          ctx,
+          request.params.id,
+          expectedVersion(request.headers['if-match']),
+        );
+        return reply.header('etag', etagOf(user.version)).send(user);
+      },
+    );
+  }
 
   done();
 };

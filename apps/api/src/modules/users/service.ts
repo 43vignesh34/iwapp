@@ -2,7 +2,7 @@ import type { Db, DbOrTx } from '@iwapp/db';
 import type { InviteUserBody, UserDetail, UserListQuery, UserListResponse } from '@iwapp/shared';
 import { AppError } from '../../errors.ts';
 import { recordAudit } from '../audit/index.ts';
-import type { Actor } from '../auth/index.ts';
+import { revokeAllForUser, type Actor } from '../auth/index.ts';
 import { activeUnitIdsOf } from '../hierarchy/index.ts';
 import { decodeCursor, encodeCursor } from '../members/index.ts';
 import { assertAllowed, type PersonResource } from '../policy/index.ts';
@@ -29,11 +29,28 @@ async function personResource(db: DbOrTx, personId: string): Promise<PersonResou
   return { type: 'person', id: personId, unitIds: await activeUnitIdsOf(db, personId) };
 }
 
-async function loadDetail(db: DbOrTx, userId: string): Promise<UserDetail> {
+async function loadRow(db: DbOrTx, userId: string) {
   const row = await repo.getUserById(db, userId);
   if (!row) throw new AppError('not_found', 'USER_NOT_FOUND', 'No such user.');
-  return { ...toSummary(row), createdAt: row.createdAt.toISOString(), locality: row.locality };
+  return row;
 }
+
+async function loadDetail(db: DbOrTx, userId: string): Promise<UserDetail> {
+  const row = await loadRow(db, userId);
+  return {
+    ...toSummary(row),
+    createdAt: row.createdAt.toISOString(),
+    locality: row.locality,
+    version: row.version,
+  };
+}
+
+const versionMismatch = () =>
+  new AppError(
+    'precondition_failed',
+    'VERSION_MISMATCH',
+    'Someone else changed this login. Reload and try again.',
+  );
 
 /** Postgres unique_violation, and which constraint fired. */
 function uniqueViolation(error: unknown): string | undefined {
@@ -107,3 +124,62 @@ export async function inviteUser(db: Db, ctx: Ctx, body: InviteUserBody): Promis
     return loadDetail(tx, row.id);
   });
 }
+
+/**
+ * Switches a login off or on again (ADR 0018). Same scope as adding one; an admin's login needs
+ * an admin; nobody changes their own. Disabling also signs the user out everywhere. The status,
+ * the session revocation and the audit row commit together or not at all.
+ */
+async function changeStatus(
+  db: Db,
+  ctx: Ctx,
+  userId: string,
+  expectedVersion: number,
+  to: 'disable' | 'enable',
+): Promise<UserDetail> {
+  // Members can't use the Users screen at all: refuse before revealing whether the id exists.
+  assertAllowed(ctx.actor, 'user.list');
+  return db.transaction(async (tx) => {
+    const before = await loadRow(tx, userId);
+    assertAllowed(ctx.actor, 'user.disable', await personResource(tx, before.personId));
+    if (before.isAdmin) assertAllowed(ctx.actor, 'user.grantAdmin');
+    // A business rule, not a permission, so it binds admins too: the last admin can't lock
+    // everyone out.
+    if (before.id === ctx.actor.userId) {
+      throw new AppError('conflict', 'CANNOT_DISABLE_SELF', 'You cannot change your own login.');
+    }
+    if (before.version !== expectedVersion) throw versionMismatch();
+    if (to === 'disable' && before.status === 'disabled') {
+      throw new AppError('conflict', 'USER_ALREADY_DISABLED', 'This login is already disabled.');
+    }
+    if (to === 'enable' && before.status !== 'disabled') {
+      throw new AppError('conflict', 'USER_NOT_DISABLED', 'This login is not disabled.');
+    }
+
+    const status = to === 'disable' ? 'disabled' : before.hasSignedIn ? 'active' : 'invited';
+    // The WHERE version check makes two simultaneous clicks give one 200 and one 412.
+    const updated = await repo.setStatusIfVersion(tx, {
+      id: userId,
+      expectedVersion,
+      status,
+      updatedBy: ctx.actor.userId,
+    });
+    if (!updated) throw versionMismatch();
+    if (to === 'disable') await revokeAllForUser(tx, userId);
+    await recordAudit(tx, {
+      actorId: ctx.actor.userId,
+      action: `user.${to}`,
+      entity: 'app_user',
+      entityId: userId,
+      changes: { status: { old: before.status, new: status } },
+      requestId: ctx.requestId,
+    });
+    return loadDetail(tx, userId);
+  });
+}
+
+export const disableUser = (db: Db, ctx: Ctx, userId: string, expectedVersion: number) =>
+  changeStatus(db, ctx, userId, expectedVersion, 'disable');
+
+export const enableUser = (db: Db, ctx: Ctx, userId: string, expectedVersion: number) =>
+  changeStatus(db, ctx, userId, expectedVersion, 'enable');

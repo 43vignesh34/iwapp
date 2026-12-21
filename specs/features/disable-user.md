@@ -77,7 +77,7 @@ add user ──► invited ──(first Google sign-in)──► active
 
 **In one transaction:**
 - **Disable:** set `status = 'disabled'` and bump `version`; revoke all the user's sessions (auth module, through its `index.ts`); audit `user.disable` with `status: {old, new}`.
-- **Enable:** set `status` to `active` if `google_sub` is set, otherwise `invited`, and bump `version`; audit `user.enable`.
+- **Enable:** set `status` to `active` if they have signed in before (`last_login_at` is set), otherwise `invited`, and bump `version`; audit `user.enable`.
 
 The version check sits in the `UPDATE ... WHERE version = $expected`, so two people pressing at once get one 200 and one 412.
 
