@@ -3,7 +3,8 @@ import type { UserSummary } from '@iwapp/shared';
 
 const STATUS_COLOR: Record<UserSummary['status'], string> = {
   invited: 'yellow',
-  active: 'green',
+  // teal.9, not green: white text on every Mantine green is under 4.5:1 (green.8 is 3.44:1).
+  active: 'teal.9',
   disabled: 'gray',
 };
 
