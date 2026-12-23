@@ -74,7 +74,7 @@ Status legend:
 | --- | --- | --- |
 | Member list (scoped) and profile | ◐ | **Built:** `GET /members` (admin all, leader by unit scope), `GET /members/:id`, ADR 0012; E2E checks a BV leader's scope. The list is a table with a Unit (BV) column; leaders edit members in scope (ADR 0015). **Missing:** profile tabs for family, memberships, progress and history (§7 line 298); leaders seeing members of groups they lead, and members seeing immediate family (§6 line 235). These need groups and family (M2) and progress (M3) |
 | Member self-service: correct own contact details (journey 5) | ◐ | **Built:** `PATCH /members/:id` for own display name, locality, email and phone, with `If-Match` and audit; E2E covers "corrects own phone number". **Missing:** the rest of journey 5 (line 101), seeing own family and memberships; editing own personal fields (needs full `person` columns, B1) |
-| Full `person` columns (§5: initiated name, gender, DOB/birth year, hometown, workplace, kc_since_year, WhatsApp, notes, guardian) | ⬜ | M0 minimal `person` (ADR 0006 #2); expand-only migration |
+| Full `person` columns (§5: initiated name, gender, DOB/birth year, hometown, workplace, kc_since_year, WhatsApp, notes, guardian) | ◐ | **API built (B1 PR 1):** migration 0007, `GET`/`PATCH /members/:id` carry every field plus `editable`; members change own contact and personal fields, leaders in scope all (`member.updateAll`); `specs/features/member-profile.md`, ADR 0020. **Next:** profile and edit form on the web (B1 PR 2) M0 minimal `person` (ADR 0006 #2); expand-only migration |
 | Create a member (admin; leader → auto-added to their unit) | ⬜ | §6 Permissions |
 | Archive a member | ⬜ | §3 Members |
 | Duplicate check: phone, email, fuzzy name (journey 4) | ⬜ | Needs `pg_trgm`. Journey 4's "link as spouse" also needs Family (M2) |
@@ -162,7 +162,7 @@ Status legend:
 | **A3** | Disable and enable a user + revoke sessions; Admin → Users "Disable" (`specs/features/disable-user.md`, ADR 0018). **Progress:** ✅ done (spec PR, A3 PR 1 API, A3 PR 2 web) | M0 users, §6 line 229 | A2 |
 | **A4** | `Idempotency-Key` for create POSTs (`specs/features/idempotency-key.md`, ADR 0019). **Progress:** ✅ done (spec PR, A4 PR 1 API, A4 PR 2 web) | Cross-cutting | — |
 | — | **M0 complete** | | |
-| **B1** | Full `person` columns (expand migration) | M1 | A0 |
+| **B1** | Full `person` columns (expand migration) (`specs/features/member-profile.md`, ADR 0020). **Progress:** ◐ API built; web next | M1 | A0 |
 | **B2** | Create and archive member (+ leader auto-add) | M1 | B1, A4 |
 | **B3** | `pg_trgm` search + duplicate check | M1 | B1 |
 | **B4** | Consent + visibility + masking + minors | M1, journey 6 | B1 |

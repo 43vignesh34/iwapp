@@ -1,4 +1,4 @@
-import type { Capability, MeResponse } from '@iwapp/shared';
+import type { Capability, MeResponse, MemberDetail } from '@iwapp/shared';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
@@ -18,6 +18,32 @@ export function meAs(
     },
     person: { id: '0193a000-0000-7000-8000-000000000002', displayName: 'Asha' },
     capabilities,
+  };
+}
+
+/** A profile with every optional field empty; pass only what a test cares about. */
+export function memberDetail(overrides: Partial<MemberDetail> = {}): MemberDetail {
+  return {
+    id: '0193a000-0000-7000-8000-000000000002',
+    legalName: 'Asha Rao',
+    displayName: 'Asha',
+    locality: 'Hoodi',
+    email: null,
+    phoneE164: null,
+    whatsappE164: null,
+    initiatedName: null,
+    gender: null,
+    dob: null,
+    birthYear: null,
+    hometown: null,
+    workplace: null,
+    kcSinceYear: null,
+    notes: null,
+    status: 'active',
+    units: [],
+    editable: 'own',
+    version: 1,
+    ...overrides,
   };
 }
 
@@ -41,16 +67,6 @@ export const handlers = {
     http.post('*/api/v1/auth/refresh', () => new HttpResponse(null, { status: 401 })),
   member: () =>
     http.get('*/api/v1/members/:id', ({ params }) =>
-      HttpResponse.json({
-        id: params.id,
-        legalName: 'Asha Rao',
-        displayName: 'Asha',
-        locality: 'Hoodi',
-        email: null,
-        phoneE164: null,
-        status: 'active',
-        units: [],
-        version: 1,
-      }),
+      HttpResponse.json(memberDetail({ id: String(params.id) })),
     ),
 };

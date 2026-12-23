@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { App } from '../../App';
-import { handlers, meAs, server } from '../../test/msw';
+import { handlers, meAs, memberDetail, server } from '../../test/msw';
 
 const id = (n: number) => `0193a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const RADHA_MEMBER: MemberListResponse['items'][number] = {
@@ -17,17 +17,12 @@ const RADHA_MEMBER: MemberListResponse['items'][number] = {
   bhaktiVriksha: 'Dwarka Bhakti Vriksha',
   leads: null,
 };
-const RADHA_DETAIL: MemberDetail = {
+const RADHA_DETAIL: MemberDetail = memberDetail({
   id: id(20),
   legalName: 'Radha Krishnan',
   displayName: 'Radha',
-  locality: 'Hoodi',
   email: 'radha.k@yahoo.com',
-  phoneE164: null,
-  status: 'active',
-  units: [],
-  version: 1,
-};
+});
 const ADDED: UserDetail = {
   id: id(30),
   personId: id(20),

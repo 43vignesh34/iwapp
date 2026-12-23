@@ -115,7 +115,23 @@ export async function unitsOf(db: DbOrTx, personId: string) {
 }
 
 export type PersonChanges = Partial<
-  Pick<typeof person.$inferInsert, 'displayName' | 'locality' | 'email' | 'phoneE164'>
+  Pick<
+    typeof person.$inferInsert,
+    | 'legalName'
+    | 'displayName'
+    | 'locality'
+    | 'email'
+    | 'phoneE164'
+    | 'whatsappE164'
+    | 'initiatedName'
+    | 'gender'
+    | 'dob'
+    | 'birthYear'
+    | 'hometown'
+    | 'workplace'
+    | 'kcSinceYear'
+    | 'notes'
+  >
 >;
 
 /**

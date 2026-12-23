@@ -2,6 +2,39 @@ import { z } from 'zod';
 import { UnitKindSchema } from './units.ts';
 
 export const PersonStatusSchema = z.enum(['active', 'inactive', 'moved', 'deceased', 'archived']);
+export const GenderSchema = z.enum(['male', 'female']);
+
+/**
+ * What the viewer may change on this profile (ADR 0020 #3), worked out by the API's policy:
+ * `all` (a leader in scope, or an admin), `own` (the member: contact and personal fields only),
+ * or `none`.
+ */
+export const MemberEditableSchema = z.enum(['all', 'own', 'none']);
+
+/** Fields a member may change on their own profile (spec §6: own contact and personal fields). */
+export const OWN_EDITABLE_FIELDS = [
+  'displayName',
+  'locality',
+  'email',
+  'phone',
+  'whatsapp',
+  'gender',
+  'dob',
+  'birthYear',
+  'hometown',
+] as const;
+/** Fields only a leader in scope or an admin may change (all profile fields, ADR 0015). */
+export const LEADER_ONLY_FIELDS = [
+  'legalName',
+  'initiatedName',
+  'workplace',
+  'kcSinceYear',
+  'notes',
+] as const;
+
+const year = z.number().int().min(1900).max(2100);
+/** YYYY-MM-DD, a real calendar date. */
+const isoDate = z.iso.date();
 
 /** One row of the member list. No contact details: lists show only what's needed to find
  *  someone (data minimisation, spec §6). Contact details are on the profile, per permission. */
@@ -53,21 +86,36 @@ export const MemberDetailSchema = z.object({
   locality: z.string(),
   email: z.email().nullable(),
   phoneE164: z.string().nullable(),
+  whatsappE164: z.string().nullable(),
+  initiatedName: z.string().nullable(),
+  gender: GenderSchema.nullable(),
+  dob: isoDate.nullable(),
+  birthYear: year.nullable(),
+  hometown: z.string().nullable(),
+  workplace: z.string().nullable(),
+  kcSinceYear: year.nullable(),
+  /** Leaders' notes. The member can read their own (DPDP right of access), not change them. */
+  notes: z.string().nullable(),
   status: PersonStatusSchema,
   units: z.array(MemberUnitSchema),
+  editable: MemberEditableSchema,
   /** Optimistic-locking version. Also sent as the ETag header; send it back in If-Match. */
   version: z.number().int(),
 });
 export type MemberDetail = z.infer<typeof MemberDetailSchema>;
 
 /**
- * PATCH /api/v1/members/{id}: the fields a member may correct on their own profile, or a leader
- * on the profile of anyone in their scope (spec §6, Q2 answered in ADR 0015).
- * Send only what changed. `null` clears an optional field. The phone number may be typed any
- * common Indian way ("98765 43210", "+91 98765-43210"); the API normalises it to E.164.
+ * PATCH /api/v1/members/{id}. A member may change OWN_EDITABLE_FIELDS on their own profile; a
+ * leader in scope or an admin may change every field (spec §6, ADR 0015, ADR 0020).
+ * Send only what changed. `null` clears an optional field. Phone numbers may be typed any
+ * common Indian way ("98765 43210", "+91 98765-43210"); the API normalises them to E.164.
+ * Setting `dob` also sets `birthYear` to its year.
  */
+const optionalText = (max: number) => z.string().trim().min(1).max(max).nullable();
+
 export const UpdateMemberBodySchema = z
   .object({
+    legalName: z.string().trim().min(1).max(100),
     displayName: z.string().trim().min(1).max(100),
     locality: z.string().trim().min(1).max(100),
     email: z
@@ -75,6 +123,15 @@ export const UpdateMemberBodySchema = z
       .transform((e) => e.toLowerCase())
       .nullable(),
     phone: z.string().trim().min(7).max(25).nullable(),
+    whatsapp: z.string().trim().min(7).max(25).nullable(),
+    initiatedName: optionalText(100),
+    gender: GenderSchema.nullable(),
+    dob: isoDate.nullable(),
+    birthYear: year.nullable(),
+    hometown: optionalText(100),
+    workplace: optionalText(100),
+    kcSinceYear: year.nullable(),
+    notes: optionalText(2000),
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'Nothing to update' });

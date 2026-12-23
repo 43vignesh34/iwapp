@@ -111,6 +111,7 @@ export function generate({ size, seed }: GenerateOptions): SeedData {
       : undefined;
     people.push(makePerson(`${first} ${last}`, first, email));
   }
+  addProfileDetails(people, seed);
 
   // 3. BV memberships: ~85% of people belong to exactly one BV.
   const memberships: SeedMembership[] = [];
@@ -211,4 +212,70 @@ export function generate({ size, seed }: GenerateOptions): SeedData {
   }));
 
   return { orgUnits, people, memberships, leadershipPosts, appUsers };
+}
+
+const HOMETOWNS = [
+  'Udupi',
+  'Mysuru',
+  'Chennai',
+  'Hyderabad',
+  'Kolkata',
+  'Pune',
+  'Mangaluru',
+  'Kochi',
+  'Vrindavan',
+  'Bhubaneswar',
+];
+const SPIRITUAL_NAMES = [
+  'Govinda',
+  'Madhava',
+  'Gopal',
+  'Keshava',
+  'Radha',
+  'Lalita',
+  'Vishakha',
+  'Tulasi',
+];
+const NOTES = [
+  'Prefers calls after 7 pm.',
+  'Helps with Sunday feast prasadam.',
+  'New to the BV this year.',
+  'Plays mridanga at kirtans.',
+];
+
+/**
+ * Spec §5's profile columns (M1 B1, ADR 0020). Uses its OWN Faker, seeded from `seed + 1`, so the
+ * main sequence above (names, IDs, memberships that tests rely on) is exactly what it was.
+ */
+function addProfileDetails(people: SeedPerson[], seed: number) {
+  const f = new Faker({ locale: [en_IN, en] });
+  f.seed(seed + 1);
+  for (const p of people) {
+    const gender = f.helpers.weightedArrayElement([
+      { weight: 48, value: 'male' as const },
+      { weight: 48, value: 'female' as const },
+      { weight: 4, value: null },
+    ]);
+    p.gender = gender;
+    if (f.datatype.boolean(0.15) && gender) {
+      const name = f.helpers.arrayElement(SPIRITUAL_NAMES);
+      p.initiatedName = gender === 'male' ? `${name} Das` : `${name} Devi Dasi`;
+    }
+    // Age (spec A7): ~60% exact date, ~25% birth year only, the rest unknown. All adults here;
+    // minors and guardians arrive with B4.
+    const age = f.number.float({ min: 0, max: 1 });
+    if (age < 0.6) {
+      p.dob = f.date.between({ from: '1955-01-01', to: '2006-12-31' }).toISOString().slice(0, 10);
+      p.birthYear = Number(p.dob.slice(0, 4));
+    } else if (age < 0.85) {
+      p.birthYear = f.number.int({ min: 1955, max: 2006 });
+    }
+    if (f.datatype.boolean(0.7)) p.hometown = f.helpers.arrayElement(HOMETOWNS);
+    if (f.datatype.boolean(0.5)) p.workplace = f.company.name();
+    if (f.datatype.boolean(0.7)) {
+      p.kcSinceYear = f.number.int({ min: Math.max(1990, (p.birthYear ?? 1980) + 12), max: 2026 });
+    }
+    if (p.phoneE164 && f.datatype.boolean(0.7)) p.whatsappE164 = p.phoneE164;
+    if (f.datatype.boolean(0.1)) p.notes = f.helpers.arrayElement(NOTES);
+  }
 }

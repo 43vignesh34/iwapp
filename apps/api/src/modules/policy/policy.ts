@@ -26,6 +26,7 @@ export type Action =
   | 'member.list'
   | 'member.read'
   | 'member.update'
+  | 'member.updateAll'
   | 'unit.list'
   | 'unit.members'
   | 'user.list'
@@ -54,6 +55,9 @@ const RULES: Partial<Record<Action, Rule>> = {
   // Members correct their own fields; leaders edit anyone in their scope, the same scope they can
   // see (Q2, answered in ADR 0015). A BV leader therefore edits only their own BV's members.
   'member.update': (actor, resource) => isSelf(actor, resource) || inScope(actor, resource),
+  // ...but only leaders in scope change every field: legal and initiated name, workplace, year
+  // connected, notes (ADR 0020 #3). A member changes their own contact and personal fields.
+  'member.updateAll': (actor, resource) => inScope(actor, resource),
   // Everyone signed in sees the whole tree, and the names of every unit's members (ADR 0015).
   // Safe for everyone only because those responses carry basic details: no contact or
   // personal fields. Anything more goes through member.read, which stays scoped.

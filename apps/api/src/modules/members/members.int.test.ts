@@ -191,3 +191,88 @@ describe('PATCH /api/v1/members/{id} (journey 5: a member corrects their own pho
     expect(res.json<MemberDetail>().version).toBe(current.version);
   });
 });
+
+describe('Full profile fields (M1 B1, ADR 0020)', () => {
+  const current = async () =>
+    (await get('member', `/api/v1/members/${memberId}`)).json<MemberDetail>();
+  const v = (d: MemberDetail) => `"${String(d.version)}"`;
+
+  it('a member sets their own contact and personal fields; dob sets the birth year', async () => {
+    const before = await current();
+    expect(before.editable).toBe('own');
+    const res = await patch(
+      'member',
+      { whatsapp: '98450 11111', gender: 'female', dob: '1992-03-14', hometown: 'Udupi' },
+      v(before),
+    );
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({
+      whatsappE164: '+919845011111',
+      gender: 'female',
+      dob: '1992-03-14',
+      birthYear: 1992,
+      hometown: 'Udupi',
+    });
+  });
+
+  it('a member cannot change leader-only fields, even alongside their own (403)', async () => {
+    const before = await current();
+    for (const body of [
+      { notes: 'x' },
+      { legalName: 'New Name' },
+      { workplace: 'X', phone: null },
+    ]) {
+      expect((await patch('member', body, v(before))).statusCode).toBe(403);
+    }
+    expect((await current()).version).toBe(before.version);
+  });
+
+  it('a leader in scope changes every field, and sees editable "all"', async () => {
+    const before = (await get('bvLeader', `/api/v1/members/${memberId}`)).json<MemberDetail>();
+    expect(before.editable).toBe('all');
+    const res = await patch(
+      'bvLeader',
+      {
+        initiatedName: 'Radha Devi Dasi',
+        workplace: 'Infosys',
+        kcSinceYear: 2015,
+        notes: 'Kirtan',
+      },
+      v(before),
+    );
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ initiatedName: 'Radha Devi Dasi', kcSinceYear: 2015 });
+    // The member can read the notes about them (right of access), not change them.
+    expect((await current()).notes).toBe('Kirtan');
+  });
+
+  it('refuses a birth year that disagrees with the date of birth, and future dates (400)', async () => {
+    const before = await current();
+    expect((await patch('member', { birthYear: 1990 }, v(before))).json()).toMatchObject({
+      status: 400,
+      code: 'BIRTH_YEAR_MISMATCH',
+    });
+    expect((await patch('member', { dob: '2099-01-01' }, v(before))).json()).toMatchObject({
+      status: 400,
+      code: 'DOB_IN_FUTURE',
+    });
+  });
+
+  it('refuses a WhatsApp number it cannot read (400)', async () => {
+    const before = await current();
+    expect((await patch('member', { whatsapp: 'call me' }, v(before))).json()).toMatchObject({
+      status: 400,
+      code: 'INVALID_WHATSAPP',
+    });
+  });
+
+  it('audit-logs the new fields like any other change', async () => {
+    const before = await current();
+    await patch('member', { hometown: 'Mysuru' }, v(before));
+    const rows = await ctx.database.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.entityId, memberId), eq(auditLog.action, 'member.update')));
+    expect(rows.at(-1)?.changes).toEqual({ hometown: { old: 'Udupi', new: 'Mysuru' } });
+  });
+});
