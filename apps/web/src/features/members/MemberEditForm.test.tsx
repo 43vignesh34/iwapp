@@ -5,20 +5,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { server } from '../../test/msw';
+import { memberDetail, server } from '../../test/msw';
 import { MemberEditForm } from './MemberEditForm';
 
-const member: MemberDetail = {
-  id: '0193a000-0000-7000-8000-000000000002',
-  legalName: 'Asha Rao',
-  displayName: 'Asha',
-  locality: 'Hoodi',
-  email: null,
-  phoneE164: null,
-  status: 'active',
-  units: [],
-  version: 4,
-};
+const member: MemberDetail = memberDetail({ version: 4 });
 
 function renderForm(onDone = vi.fn()) {
   render(

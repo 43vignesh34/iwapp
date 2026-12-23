@@ -39,6 +39,14 @@ describe('authorize', () => {
     expect(authorize(dwarkaLeader, 'member.update', udupiPerson)).toBe(false);
   });
 
+  it('lets only leaders in scope change every field; a member only their own basics (ADR 0020)', () => {
+    expect(authorize(dwarkaLeader, 'member.updateAll', memberProfile)).toBe(true);
+    expect(authorize(dwarkaLeader, 'member.updateAll', udupiPerson)).toBe(false);
+    expect(authorize(member, 'member.updateAll', memberProfile)).toBe(false);
+    expect(authorize(member, 'member.update', memberProfile)).toBe(true);
+    expect(authorize(admin, 'member.updateAll', udupiPerson)).toBe(true);
+  });
+
   it('lets everyone see the unit tree and its member names (ADR 0015)', () => {
     for (const actor of [member, dwarkaLeader, admin]) {
       expect(authorize(actor, 'unit.list')).toBe(true);
