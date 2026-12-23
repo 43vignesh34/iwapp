@@ -75,8 +75,8 @@ Status legend:
 | Member list (scoped) and profile | ◐ | **Built:** `GET /members` (admin all, leader by unit scope), `GET /members/:id`, ADR 0012; E2E checks a BV leader's scope. The list is a table with a Unit (BV) column; leaders edit members in scope (ADR 0015). **Missing:** profile tabs for family, memberships, progress and history (§7 line 298); leaders seeing members of groups they lead, and members seeing immediate family (§6 line 235). These need groups and family (M2) and progress (M3) |
 | Member self-service: correct own contact details (journey 5) | ◐ | **Built:** `PATCH /members/:id` for own display name, locality, email and phone, with `If-Match` and audit; E2E covers "corrects own phone number". **Missing:** the rest of journey 5 (line 101), seeing own family and memberships; editing own personal fields (needs full `person` columns, B1) |
 | Full `person` columns (§5: initiated name, gender, DOB/birth year, hometown, workplace, kc_since_year, WhatsApp, notes, guardian) | ✅ | **API built (B1 PR 1):** migration 0007, `GET`/`PATCH /members/:id` carry every field plus `editable`; members change own contact and personal fields, leaders in scope all (`member.updateAll`); `specs/features/member-profile.md`, ADR 0020. **Web (B1 PR 2):** profile grouped into Contact, Personal, Spiritual and work, Notes; the edit form shows only what `editable` allows; component tests M0 minimal `person` (ADR 0006 #2); expand-only migration |
-| Create a member (admin; leader → auto-added to their unit) | ⬜ | §6 Permissions |
-| Archive a member | ⬜ | §3 Members |
+| Create a member (admin; leader → auto-added to their unit) | ◐ | **API built (B2 PR 1):** `POST /members` (Idempotency-Key), leaders into a BV in scope (their only BV by default); ADR 0021. **Next:** web form (B2 PR 2) |
+| Archive a member | ◐ | **API built (B2 PR 1):** archive/unarchive with If-Match; archived people leave lists and counts; refused while leading or with a usable login; ADR 0021. **Next:** web (B2 PR 2) |
 | Duplicate check: phone, email, fuzzy name (journey 4) | ⬜ | Needs `pg_trgm`. Journey 4's "link as spouse" also needs Family (M2) |
 | Search with typo tolerance (`pg_trgm`) | ◐ | `ILIKE` contains search only |
 | Consent capture: `person_consent`, notice version, method (journey 6) | ⬜ | §6 Privacy |
@@ -163,7 +163,7 @@ Status legend:
 | **A4** | `Idempotency-Key` for create POSTs (`specs/features/idempotency-key.md`, ADR 0019). **Progress:** ✅ done (spec PR, A4 PR 1 API, A4 PR 2 web) | Cross-cutting | — |
 | — | **M0 complete** | | |
 | **B1** | Full `person` columns (expand migration) (`specs/features/member-profile.md`, ADR 0020). **Progress:** ✅ done (B1 PR 1 API, PR 2 web) | M1 | A0 |
-| **B2** | Create and archive member (+ leader auto-add) | M1 | B1, A4 |
+| **B2** | Create and archive member (+ leader auto-add) (`specs/features/add-archive-member.md`, ADR 0021). **Progress:** ◐ API built; web next | M1 | B1, A4 |
 | **B3** | `pg_trgm` search + duplicate check | M1 | B1 |
 | **B4** | Consent + visibility + masking + minors | M1, journey 6 | B1 |
 | **B5** | Audit view (`GET /audit`, screen) | M1 | — |
@@ -221,4 +221,5 @@ Status legend:
 | Leaders view and add logins for members in scope; only admins grant Admin (spec D2, §6 amended) | ADR 0017 |
 | The users module reads `person` in a join (reads only, never writes) | ADR 0017 #7 |
 | Leaders disable logins in scope, and disabled logins can be enabled again (spec §6 amended) | ADR 0018 |
+| Archiving keeps memberships; refused while leading or with a usable login (spec silent) | ADR 0021 |
 | `Idempotency-Key` is optional and applies only to create POSTs (spec §7 says "a retried POST"; it doesn't say which or whether it's required) | ADR 0019 |

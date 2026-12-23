@@ -1,9 +1,14 @@
 import type { Db } from '@iwapp/db';
-import type { MemberDetail, MemberListResponse, UpdateMemberBody } from '@iwapp/shared';
+import type {
+  CreateMemberBody,
+  MemberDetail,
+  MemberListResponse,
+  UpdateMemberBody,
+} from '@iwapp/shared';
 import { AppError } from '../../errors.ts';
 import { diffFields, recordAudit } from '../audit/index.ts';
 import type { Actor } from '../auth/index.ts';
-import { activeUnitIdsOf } from '../hierarchy/index.ts';
+import { activeUnitIdsOf, addUnitMember, findUnit, leadsAnything } from '../hierarchy/index.ts';
 import { assertAllowed, authorize, type PersonResource } from '../policy/index.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
 import { normalizePhone } from './domain/phone.ts';
@@ -19,12 +24,13 @@ export interface Ctx {
 export async function listMembers(
   db: Db,
   ctx: Ctx,
-  query: { q?: string; limit: number; cursor?: string },
+  query: { q?: string; limit: number; cursor?: string; includeArchived?: boolean },
 ): Promise<MemberListResponse> {
   assertAllowed(ctx.actor, 'member.list');
   const rows = await repo.listMembers(db, {
     scopeUnitIds: ctx.actor.isAdmin ? null : [...ctx.actor.scopeUnitIds],
     q: query.q,
+    includeArchived: query.includeArchived,
     limit: query.limit,
     after: query.cursor ? decodeCursor(query.cursor) : undefined,
   });
@@ -86,6 +92,42 @@ const BIRTH_MESSAGES: Record<BirthProblem, string> = {
   BIRTH_YEAR_MISMATCH: 'The birth year does not match the date of birth.',
 };
 
+/**
+ * The body's fields as database changes: copied, phones normalised to E.164, date of birth and
+ * birth year reconciled (ADR 0020 #2). Throws a 400 with a field-specific code if one is wrong.
+ */
+function toPersonChanges(
+  body: UpdateMemberBody | CreateMemberBody,
+  saved: { dob: string | null; birthYear: number | null },
+): repo.PersonChanges {
+  const changes: repo.PersonChanges = {};
+  const copied = [
+    'legalName',
+    'displayName',
+    'locality',
+    'email',
+    'initiatedName',
+    'gender',
+    'hometown',
+    'workplace',
+    'kcSinceYear',
+    'notes',
+  ] as const;
+  for (const key of copied) {
+    if (body[key] !== undefined) Object.assign(changes, { [key]: body[key] });
+  }
+  if (body.phone !== undefined) changes.phoneE164 = phoneOrThrow(body.phone, 'INVALID_PHONE');
+  if (body.whatsapp !== undefined) {
+    changes.whatsappE164 = phoneOrThrow(body.whatsapp, 'INVALID_WHATSAPP');
+  }
+  const birth = resolveBirth(body, saved, new Date().toISOString().slice(0, 10));
+  if ('problem' in birth) {
+    throw new AppError('invalid', birth.problem, BIRTH_MESSAGES[birth.problem]);
+  }
+  Object.assign(changes, birth.changes);
+  return changes;
+}
+
 /** Normalises a phone-like field to E.164, or refuses it with a field-specific code. */
 function phoneOrThrow(input: string | null, code: string): string | null {
   if (input === null) return null;
@@ -119,32 +161,7 @@ export async function updateMember(
   // A member changes their own contact and personal fields; the rest needs a leader in scope.
   if (leaderOnlyFieldsIn(body).length > 0) assertAllowed(ctx.actor, 'member.updateAll', resource);
 
-  const changes: repo.PersonChanges = {};
-  const copied = [
-    'legalName',
-    'displayName',
-    'locality',
-    'email',
-    'initiatedName',
-    'gender',
-    'hometown',
-    'workplace',
-    'kcSinceYear',
-    'notes',
-  ] as const;
-  for (const key of copied) {
-    if (body[key] !== undefined) Object.assign(changes, { [key]: body[key] });
-  }
-  if (body.phone !== undefined) changes.phoneE164 = phoneOrThrow(body.phone, 'INVALID_PHONE');
-  if (body.whatsapp !== undefined) {
-    changes.whatsappE164 = phoneOrThrow(body.whatsapp, 'INVALID_WHATSAPP');
-  }
-  const birth = resolveBirth(body, before, new Date().toISOString().slice(0, 10));
-  if ('problem' in birth) {
-    throw new AppError('invalid', birth.problem, BIRTH_MESSAGES[birth.problem]);
-  }
-  Object.assign(changes, birth.changes);
-
+  const changes = toPersonChanges(body, before);
   const diff = diffFields(before, changes);
   if (Object.keys(diff).length === 0) {
     if (before.version !== expectedVersion) {
@@ -184,3 +201,146 @@ export async function updateMember(
   });
   return toDetail(db, ctx, after, resource);
 }
+
+const versionMismatch = () =>
+  new AppError(
+    'precondition_failed',
+    'VERSION_MISMATCH',
+    'Someone else changed this member. Reload and try again.',
+  );
+
+/**
+ * The Bhakti Vriksha a new member joins (ADR 0021 #2): the one asked for, which must be an active
+ * BV; or, when none is asked for, the only BV a leader's scope holds. Admins may add someone to
+ * no unit at all.
+ */
+async function unitForNewMember(db: Db, ctx: Ctx, unitId: string | undefined) {
+  if (unitId) {
+    const unit = await findUnit(db, unitId);
+    if (!unit?.active) throw new AppError('not_found', 'UNIT_NOT_FOUND', 'No such unit.');
+    if (unit.kind !== 'bhakti_vriksha') {
+      throw new AppError('invalid', 'UNIT_NOT_A_BV', 'New members join a Bhakti Vriksha.');
+    }
+    return unit;
+  }
+  if (ctx.actor.isAdmin) return undefined;
+  const bvs = await repo.activeBvIdsAmong(db, [...ctx.actor.scopeUnitIds]);
+  const [only] = bvs;
+  if (bvs.length !== 1 || !only) {
+    throw new AppError('invalid', 'UNIT_REQUIRED', 'Pick the Bhakti Vriksha they join.');
+  }
+  return { id: only, kind: 'bhakti_vriksha' as const, active: true };
+}
+
+/**
+ * Adds a member (spec §6 "Create a member", ADR 0021). Admins anywhere; leaders into a Bhakti
+ * Vriksha in their scope. The person, their membership and the audit row commit together.
+ */
+export async function createMember(
+  db: Db,
+  ctx: Ctx,
+  body: CreateMemberBody,
+): Promise<MemberDetail> {
+  assertAllowed(ctx.actor, 'member.list'); // members can't add people at all
+  const unit = await unitForNewMember(db, ctx, body.unitId);
+  const resource: PersonResource = { type: 'person', id: '', unitIds: unit ? [unit.id] : [] };
+  assertAllowed(ctx.actor, 'member.create', resource);
+  const changes = toPersonChanges(body, { dob: null, birthYear: null });
+
+  const row = await db.transaction(async (tx) => {
+    const created = await repo.insertPerson(
+      tx,
+      {
+        ...changes,
+        legalName: body.legalName,
+        displayName: body.displayName,
+        locality: body.locality,
+      },
+      ctx.actor.userId,
+    );
+    if (unit) {
+      await addUnitMember(tx, {
+        personId: created.id,
+        unitId: unit.id,
+        unitKind: unit.kind,
+        by: ctx.actor.userId,
+      });
+    }
+    await recordAudit(tx, {
+      actorId: ctx.actor.userId,
+      action: 'member.create',
+      entity: 'person',
+      entityId: created.id,
+      changes: diffFields({}, { ...changes, ...(unit ? { unitId: unit.id } : {}) }),
+      requestId: ctx.requestId,
+    });
+    return created;
+  });
+  return toDetail(db, ctx, row, { ...resource, id: row.id });
+}
+
+/**
+ * Archives a member, or brings them back (ADR 0021). Archived people leave every list, but keep
+ * their history and memberships, so unarchiving restores them as they were. Refused while they
+ * lead something (hand over first) or can still sign in (disable the login first).
+ */
+async function setArchived(
+  db: Db,
+  ctx: Ctx,
+  id: string,
+  expectedVersion: number,
+  archive: boolean,
+): Promise<MemberDetail> {
+  const { row: before, resource } = await loadPersonResource(db, id);
+  assertAllowed(ctx.actor, 'member.archive', resource);
+  if (before.version !== expectedVersion) throw versionMismatch();
+  if (archive) {
+    if (before.status === 'archived') {
+      throw new AppError('conflict', 'MEMBER_ALREADY_ARCHIVED', 'This member is already archived.');
+    }
+    if (await leadsAnything(db, id)) {
+      throw new AppError(
+        'conflict',
+        'MEMBER_LEADS',
+        'They lead a unit or hold a post: hand it over first.',
+      );
+    }
+    if (await repo.hasUsableLogin(db, id)) {
+      throw new AppError(
+        'conflict',
+        'MEMBER_HAS_LOGIN',
+        'They can still sign in: disable their login first.',
+      );
+    }
+  } else if (before.status !== 'archived') {
+    throw new AppError('conflict', 'MEMBER_NOT_ARCHIVED', 'This member is not archived.');
+  }
+
+  const status = archive ? 'archived' : 'active';
+  const after = await db.transaction(async (tx) => {
+    const updated = await repo.setStatusIfVersion(
+      tx,
+      id,
+      expectedVersion,
+      status,
+      ctx.actor.userId,
+    );
+    if (!updated) throw versionMismatch();
+    await recordAudit(tx, {
+      actorId: ctx.actor.userId,
+      action: archive ? 'member.archive' : 'member.unarchive',
+      entity: 'person',
+      entityId: id,
+      changes: { status: { old: before.status, new: status } },
+      requestId: ctx.requestId,
+    });
+    return updated;
+  });
+  return toDetail(db, ctx, after, resource);
+}
+
+export const archiveMember = (db: Db, ctx: Ctx, id: string, expectedVersion: number) =>
+  setArchived(db, ctx, id, expectedVersion, true);
+
+export const unarchiveMember = (db: Db, ctx: Ctx, id: string, expectedVersion: number) =>
+  setArchived(db, ctx, id, expectedVersion, false);

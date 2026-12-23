@@ -47,6 +47,17 @@ describe('authorize', () => {
     expect(authorize(admin, 'member.updateAll', udupiPerson)).toBe(true);
   });
 
+  it('lets leaders add and archive members only in their scope (ADR 0021)', () => {
+    const intoDwarka: PersonResource = { type: 'person', id: '', unitIds: [DWARKA] };
+    const intoNoUnit: PersonResource = { type: 'person', id: '', unitIds: [] };
+    expect(authorize(dwarkaLeader, 'member.create', intoDwarka)).toBe(true);
+    expect(authorize(dwarkaLeader, 'member.create', intoNoUnit)).toBe(false);
+    expect(authorize(admin, 'member.create', intoNoUnit)).toBe(true);
+    expect(authorize(member, 'member.create', intoDwarka)).toBe(false);
+    expect(authorize(dwarkaLeader, 'member.archive', memberProfile)).toBe(true);
+    expect(authorize(dwarkaLeader, 'member.archive', udupiPerson)).toBe(false);
+  });
+
   it('lets everyone see the unit tree and its member names (ADR 0015)', () => {
     for (const actor of [member, dwarkaLeader, admin]) {
       expect(authorize(actor, 'unit.list')).toBe(true);
@@ -100,6 +111,7 @@ describe('capabilitiesFor', () => {
       'members.view',
       'units.view',
       'users.manage',
+      'members.create',
     ]);
     expect(capabilitiesFor(admin)).toEqual([
       'profile.view',

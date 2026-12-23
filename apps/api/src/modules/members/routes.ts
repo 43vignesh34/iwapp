@@ -1,4 +1,5 @@
 import {
+  CreateMemberBodySchema,
   MemberDetailSchema,
   MemberListQuerySchema,
   MemberListResponseSchema,
@@ -7,8 +8,16 @@ import {
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../errors.ts';
-import { expectedVersion } from '../../if-match.ts';
-import { getMember, listMembers, updateMember, type Ctx } from './service.ts';
+import { etagOf, expectedVersion } from '../../if-match.ts';
+import {
+  archiveMember,
+  createMember,
+  getMember,
+  listMembers,
+  unarchiveMember,
+  updateMember,
+  type Ctx,
+} from './service.ts';
 
 const IdParams = z.object({ id: z.uuid() });
 
@@ -62,6 +71,52 @@ export const membersRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
       return reply.header('etag', `"${String(member.version)}"`).send(member);
     },
   );
+
+  // Add a member (ADR 0021). A retry with the same Idempotency-Key gets the first answer.
+  app.post(
+    '/members',
+    {
+      config: { idempotent: true },
+      schema: {
+        tags: ['members'],
+        headers: z.object({ 'idempotency-key': z.string().optional() }),
+        body: CreateMemberBodySchema,
+        response: { 201: MemberDetailSchema },
+      },
+    },
+    async (request, reply) => {
+      const member = await createMember(app.db, ctxOf(request), request.body);
+      return reply.code(201).header('etag', etagOf(member.version)).send(member);
+    },
+  );
+
+  // Archive / unarchive (ADR 0021): actions with If-Match, like disabling a login.
+  for (const [action, run] of [
+    ['archive', archiveMember],
+    ['unarchive', unarchiveMember],
+  ] as const) {
+    app.post(
+      `/members/:id/${action}`,
+      {
+        schema: {
+          tags: ['members'],
+          params: IdParams,
+          headers: z.object({ 'if-match': z.string().optional() }),
+          response: { 200: MemberDetailSchema },
+        },
+      },
+      async (request, reply) => {
+        const ctx = ctxOf(request);
+        const member = await run(
+          app.db,
+          ctx,
+          request.params.id,
+          expectedVersion(request.headers['if-match']),
+        );
+        return reply.header('etag', etagOf(member.version)).send(member);
+      },
+    );
+  }
 
   done();
 };
