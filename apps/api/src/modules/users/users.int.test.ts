@@ -1,6 +1,6 @@
-import { appUser, auditLog, membership, orgUnit, person } from '@iwapp/db';
+import { appUser, auditLog, membership, orgUnit, person, userSession } from '@iwapp/db';
 import { TEST_USERS } from '@iwapp/seed';
-import { and, eq, notInArray } from 'drizzle-orm';
+import { and, eq, isNull, notInArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seededApp } from '../../../test/app.ts';
 import { signIn, withSession, type CookieJar } from '../../../test/session.ts';
@@ -240,6 +240,7 @@ describe('GET /api/v1/users/{id}', () => {
         'locality',
         'personId',
         'status',
+        'version',
       ].sort(),
     );
   });
@@ -263,5 +264,126 @@ describe('GET /api/v1/users/{id}', () => {
   it('400s for an id that is not a UUID, before the database is asked', async () => {
     const res = await getUser('2');
     expect(res.json()).toMatchObject({ status: 400, code: 'VALIDATION_FAILED' });
+  });
+});
+
+describe('POST /api/v1/users/{id}/disable and /enable (ADR 0018)', () => {
+  const act = (jar: CookieJar, id: string, action: 'disable' | 'enable', ifMatch?: string) => {
+    const session = withSession(jar);
+    return ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/users/${id}/${action}`,
+      cookies: session.cookies,
+      headers: { ...session.headers, ...(ifMatch ? { 'if-match': ifMatch } : {}) },
+    });
+  };
+  /** A Dwarka member with a login, signed in once (so it's active), plus that session. */
+  async function activeDwarkaLogin(name: string) {
+    const p = await newDwarkaPerson(name);
+    const email = `${name.toLowerCase().replaceAll(' ', '.')}@example.com`;
+    await invite(admin, { email, personId: p.id });
+    const jar = await signIn(ctx.app, email);
+    return { user: await loginOf(email), jar };
+  }
+  const liveSessions = (userId: string) =>
+    ctx.database.db
+      .select()
+      .from(userSession)
+      .where(and(eq(userSession.userId, userId), isNull(userSession.revokedAt)));
+
+  it('a leader disables a login in their BV: signed out at once, audit-logged', async () => {
+    const leader = await signIn(ctx.app, TEST_USERS.bvLeader.email);
+    const { user, jar } = await activeDwarkaLogin('Leaving Soon');
+    expect(await liveSessions(user.id)).toHaveLength(1);
+
+    const res = await act(leader, user.id, 'disable', `"${String(user.version)}"`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ status: 'disabled', version: user.version + 1 });
+    expect(res.headers.etag).toBe(`"${String(user.version + 1)}"`);
+
+    expect(await liveSessions(user.id)).toHaveLength(0);
+    const me = await ctx.app.inject({ method: 'GET', url: '/api/v1/me', ...withSession(jar) });
+    expect(me.statusCode).toBe(401);
+    const audits = await ctx.database.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.action, 'user.disable'), eq(auditLog.entityId, user.id)));
+    expect(audits.map((a) => a.changes)).toEqual([{ status: { old: 'active', new: 'disabled' } }]);
+  });
+
+  it('enable puts a login back to active if they had signed in, else to invited', async () => {
+    const { user } = await activeDwarkaLogin('Came Back');
+    await act(admin, user.id, 'disable', `"${String(user.version)}"`);
+    const back = await act(admin, user.id, 'enable', `"${String(user.version + 1)}"`);
+    expect(back.json()).toMatchObject({ status: 'active' });
+
+    const p = await newDwarkaPerson('Never Signed');
+    const invited = (await invite(admin, { email: 'never@example.com', personId: p.id })).json<{
+      id: string;
+    }>();
+    await act(admin, invited.id, 'disable', '"1"');
+    const again = await act(admin, invited.id, 'enable', '"2"');
+    expect(again.json()).toMatchObject({ status: 'invited' });
+  });
+
+  it('refuses a leader outside the scope (403) and a leader disabling an admin (403)', async () => {
+    const other = await signIn(ctx.app, TEST_USERS.otherLeader.email);
+    const { user } = await activeDwarkaLogin('Out Of Reach');
+    expect((await act(other, user.id, 'disable', '"2"')).json()).toMatchObject({ status: 403 });
+
+    const p = await newDwarkaPerson('Dwarka Admin');
+    const adminLogin = (
+      await invite(admin, { email: 'dwarka.admin@example.com', personId: p.id, isAdmin: true })
+    ).json<{ id: string }>();
+    const leader = await signIn(ctx.app, TEST_USERS.bvLeader.email);
+    expect((await act(leader, adminLogin.id, 'disable', '"1"')).json()).toMatchObject({
+      status: 403,
+    });
+    expect((await act(admin, adminLogin.id, 'disable', '"1"')).statusCode).toBe(200);
+  });
+
+  it('nobody disables their own login, admins included (409)', async () => {
+    const self = await loginOf(TEST_USERS.admin.email);
+    const res = await act(admin, self.id, 'disable', `"${String(self.version)}"`);
+    expect(res.json()).toMatchObject({ status: 409, code: 'CANNOT_DISABLE_SELF' });
+  });
+
+  it('needs If-Match (428), refuses a stale one (412) and a repeat (409)', async () => {
+    const { user } = await activeDwarkaLogin('Version Check');
+    expect((await act(admin, user.id, 'disable')).json()).toMatchObject({
+      status: 428,
+      code: 'IF_MATCH_REQUIRED',
+    });
+    expect((await act(admin, user.id, 'disable', '"1"')).json()).toMatchObject({
+      status: 412,
+      code: 'VERSION_MISMATCH',
+    });
+    const current = `"${String(user.version)}"`;
+    expect((await act(admin, user.id, 'disable', current)).statusCode).toBe(200);
+    const fresh = `"${String(user.version + 1)}"`;
+    expect((await act(admin, user.id, 'disable', fresh)).json()).toMatchObject({
+      status: 409,
+      code: 'USER_ALREADY_DISABLED',
+    });
+    expect((await act(admin, user.id, 'enable', fresh)).statusCode).toBe(200);
+    expect(
+      (await act(admin, user.id, 'enable', `"${String(user.version + 2)}"`)).json(),
+    ).toMatchObject({ status: 409, code: 'USER_NOT_DISABLED' });
+  });
+
+  it('two simultaneous disables: one 200, one 412', async () => {
+    const { user } = await activeDwarkaLogin('Double Disable');
+    const v = `"${String(user.version)}"`;
+    const [a, b] = await Promise.all([
+      act(admin, user.id, 'disable', v),
+      act(admin, user.id, 'disable', v),
+    ]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 412]);
+  });
+
+  it('refuses members before revealing whether the login exists (403)', async () => {
+    const member = await signIn(ctx.app, TEST_USERS.member.email);
+    const res = await act(member, '00000000-0000-7000-8000-000000000000', 'disable', '"1"');
+    expect(res.json()).toMatchObject({ status: 403 });
   });
 });

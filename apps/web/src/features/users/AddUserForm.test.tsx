@@ -38,6 +38,7 @@ const ADDED: UserDetail = {
   lastLoginAt: null,
   createdAt: '2026-12-21T10:00:00.000Z',
   locality: 'Hoodi',
+  version: 1,
 };
 const leader = meAs(['profile.view', 'members.view', 'units.view', 'users.manage']);
 const admin = meAs(

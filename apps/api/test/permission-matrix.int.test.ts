@@ -46,6 +46,8 @@ interface Fixtures {
   memberUserId: string;
   /** Returns a different Dwarka member without a login each call (for adding logins). */
   nextDwarkaPersonWithoutLogin: () => string;
+  /** A fresh Dwarka login, a different one each call, so every persona starts from the same state. */
+  nextDwarkaLogin: (status: 'invited' | 'disabled') => string;
   /** The person's current version, for If-Match (it changes as rows succeed). */
   versionOf: (personId: string) => Promise<number>;
 }
@@ -111,6 +113,16 @@ export const MATRIX: MatrixRow[] = [
     // member@'s login, in Dwarka. Members never see logins, not even their own.
     expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
   },
+  ...(['disable', 'enable'] as const).map((action): MatrixRow => ({
+    method: 'POST',
+    route: `/api/v1/users/{id}/${action}`,
+    url: (fx) =>
+      `/api/v1/users/${fx.nextDwarkaLogin(action === 'disable' ? 'invited' : 'disabled')}/${action}`,
+    // Every fixture login is new, so it is still at version 1.
+    headers: () => Promise.resolve({ 'if-match': '"1"' }),
+    // Same scope as adding a login (ADR 0018).
+    expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
+  })),
   {
     method: 'GET',
     route: '/api/v1/members',
@@ -204,8 +216,39 @@ beforeAll(async () => {
       role: 'member' as const,
     })),
   );
+  // Dwarka logins to disable (invited) and to enable (disabled), one per persona each.
+  const logins = { invited: [] as string[], disabled: [] as string[] };
+  for (const status of ['invited', 'disabled'] as const) {
+    const people = await ctx.database.db
+      .insert(person)
+      .values(
+        PERSONAS.map((p) => ({
+          legalName: `Login ${status} ${p}`,
+          displayName: p,
+          locality: 'Whitefield',
+        })),
+      )
+      .returning({ id: person.id });
+    await ctx.database.db.insert(membership).values(
+      people.map((s) => ({
+        personId: s.id,
+        unitId: dwarka.id,
+        unitKind: 'bhakti_vriksha' as const,
+        role: 'member' as const,
+      })),
+    );
+    const rows = await ctx.database.db
+      .insert(appUser)
+      .values(
+        people.map((s) => ({ personId: s.id, email: `${status}-${s.id}@example.com`, status })),
+      )
+      .returning({ id: appUser.id });
+    logins[status] = rows.map((r) => r.id);
+  }
   let next = 0;
+  const nextLogin = { invited: 0, disabled: 0 };
   fx = {
+    nextDwarkaLogin: (status) => logins[status][nextLogin[status]++] ?? '',
     dwarkaMemberId: member?.personId ?? '',
     dwarkaUnitId: dwarka.id,
     memberUserId: member?.id ?? '',

@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-/** A login's lifecycle: added → invited; first Google sign-in → active; disabled arrives in A3. */
+/**
+ * A login's lifecycle: added → invited; first Google sign-in → active; disable → disabled;
+ * enable → active again (or invited, if they never signed in). ADR 0018.
+ */
 export const UserStatusSchema = z.enum(['invited', 'active', 'disabled']);
 
 /**
@@ -31,6 +34,8 @@ export type UserSummary = z.infer<typeof UserSummarySchema>;
 export const UserDetailSchema = UserSummarySchema.extend({
   createdAt: z.iso.datetime({ offset: true }),
   locality: z.string(),
+  /** For If-Match on disable and enable (also sent as the ETag). */
+  version: z.number().int(),
 });
 export type UserDetail = z.infer<typeof UserDetailSchema>;
 
