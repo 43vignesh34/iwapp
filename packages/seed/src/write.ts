@@ -5,6 +5,8 @@ import {
   membership,
   orgUnit,
   person,
+  personConsent,
+  personVisibility,
   userSession,
   type Db,
 } from '@iwapp/db';
@@ -21,7 +23,7 @@ function chunks<T>(rows: T[]): T[][] {
 }
 
 export interface WriteOptions {
-  /** Delete existing people, units, memberships, leadership posts and users first. audit_log is append-only and kept. */
+  /** Delete existing people (with their consent and visibility), units, memberships, leadership posts and users first. audit_log is append-only and kept. */
   reset?: boolean;
 }
 
@@ -39,7 +41,9 @@ export async function writeSeed(db: Db, data: SeedData, options: WriteOptions = 
       await tx.delete(membership);
       await tx.delete(leadershipPost);
       await tx.delete(orgUnit); // one statement: Postgres checks the self-reference at the end
-      await tx.delete(person);
+      await tx.delete(personConsent);
+      await tx.delete(personVisibility);
+      await tx.delete(person); // guardian links point within person: checked at the end too
     } else {
       const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(person);
       if ((row?.n ?? 0) > 0) {

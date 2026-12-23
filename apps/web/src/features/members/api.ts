@@ -4,6 +4,7 @@ import {
   MemberListResponseSchema,
   type CreateMemberBody,
   type MemberDetail,
+  type SetVisibilityBody,
   type UpdateMemberBody,
 } from '@iwapp/shared';
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
@@ -91,4 +92,43 @@ export function findDuplicates(probe: { legalName: string; phone?: string; email
   if (probe.phone) params.set('phone', probe.phone);
   if (probe.email) params.set('email', probe.email);
   return api(`/members/duplicates?${params.toString()}`, { schema: DuplicatesResponseSchema });
+}
+
+async function refreshed(queryClient: QueryClient, updated: MemberDetail) {
+  queryClient.setQueryData(memberKeys.detail(updated.id), updated);
+  await queryClient.invalidateQueries({ queryKey: [...memberKeys.all, 'list'] });
+  return updated;
+}
+
+/** Records consent to the privacy notice (ADR 0023): `self` online, `paper` for a form. */
+export async function recordConsent(
+  queryClient: QueryClient,
+  id: string,
+  method: 'self' | 'paper' | 'leader',
+) {
+  const updated = await api(`/members/${id}/consent`, {
+    method: 'POST',
+    body: { method },
+    schema: MemberDetailSchema,
+  });
+  return refreshed(queryClient, updated);
+}
+
+/** Withdraws consent (journey 6): leaders stop seeing the optional fields. */
+export async function withdrawConsent(queryClient: QueryClient, id: string) {
+  const updated = await api(`/members/${id}/consent/withdraw`, {
+    method: 'POST',
+    schema: MemberDetailSchema,
+  });
+  return refreshed(queryClient, updated);
+}
+
+/** Sets who may see each group of the member's details (the member's own choice). */
+export async function setVisibility(queryClient: QueryClient, id: string, body: SetVisibilityBody) {
+  const updated = await api(`/members/${id}/visibility`, {
+    method: 'PUT',
+    body,
+    schema: MemberDetailSchema,
+  });
+  return refreshed(queryClient, updated);
 }

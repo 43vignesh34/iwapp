@@ -11,6 +11,7 @@ import { meQuery } from './features/auth/api';
 import { SignInPage } from './features/auth/SignInPage';
 import { useCallback } from 'react';
 import { AddMemberForm } from './features/members/AddMemberForm';
+import { PrivacyNoticePage } from './features/members/PrivacyNoticePage';
 import { MemberPage, MembersPage, ProfilePage } from './features/members/pages';
 import { AppLayout } from './features/shell/AppLayout';
 import { UnitMembersPage } from './features/units/UnitMembersPage';
@@ -56,6 +57,12 @@ const profileRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/profile',
   component: ProfilePage,
+});
+
+const privacyRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/privacy',
+  component: PrivacyNoticePage,
 });
 
 const membersRoute = createRoute({
@@ -174,6 +181,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     indexRoute,
     profileRoute,
+    privacyRoute,
     membersRoute,
     addMemberRoute,
     memberRoute,

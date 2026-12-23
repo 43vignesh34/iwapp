@@ -179,3 +179,38 @@ test('a BV leader adds a member to their BV, archives them and brings them back 
   await page.getByRole('button', { name: 'Unarchive' }).click();
   await expect(page.getByRole('button', { name: 'Archive' })).toBeVisible();
 });
+
+test('journey 6: a member withdraws consent and their leader stops seeing their details (ADR 0023)', async ({
+  page,
+}) => {
+  await signInAs(page, 'Member (Dwarka BV)');
+  await expect(page.getByRole('heading', { name: 'Privacy and consent' })).toBeVisible();
+  // No consent yet (desktop run) or withdrawn (the phone run after it): either way, consent first.
+  await page.getByRole('button', { name: 'Read the notice and consent' }).click();
+  const notice = page.getByRole('dialog', { name: 'Privacy notice' });
+  await expect(notice).toHaveCSS('opacity', '1');
+  await expectAccessible(page);
+  await notice.getByRole('button', { name: 'I agree' }).click();
+  await expect(page.getByText(/Consent given .*\(online\)/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Withdraw consent' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Withdraw consent?' });
+  await expect(confirm).toHaveCSS('opacity', '1');
+  await confirm.getByRole('button', { name: 'Withdraw' }).click();
+  await expect(page.getByText(/Consent withdrawn/)).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signInAs(page, 'BV leader (Dwarka)');
+  await openMenu(page);
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Members' })
+    .click();
+  await page
+    .getByRole('link', { name: /^Member\b/ })
+    .first()
+    .click();
+  await expect(page.getByRole('heading', { name: 'Member' })).toBeVisible();
+  await expect(page.getByText('Hidden by the member').first()).toBeVisible();
+});

@@ -1,4 +1,4 @@
-import { UpdateMemberBodySchema, type MemberDetail } from '@iwapp/shared';
+import { UpdateMemberBodySchema, type FieldGroup, type MemberDetail } from '@iwapp/shared';
 import {
   Alert,
   Button,
@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { ApiError } from '../../lib/api';
 import { zodResolver } from '../../lib/zod-resolver';
 import { memberKeys, updateMember } from './api';
+import { GuardianPicker } from './GuardianPicker';
 
 const optional = (max: number) => z.string().trim().max(max);
 const yearOrEmpty = z.union([z.literal(''), z.string().regex(/^\d{4}$/, 'A 4-digit year')]);
@@ -36,6 +37,7 @@ const FormSchema = z.object({
   workplace: optional(100),
   kcSinceYear: yearOrEmpty,
   notes: optional(2000),
+  guardianPersonId: z.string(),
 });
 type FormValues = z.infer<typeof FormSchema>;
 type Field = keyof FormValues;
@@ -60,6 +62,7 @@ export function MemberEditForm({ member, onDone }: { member: MemberDetail; onDon
   const queryClient = useQueryClient();
   const [conflict, setConflict] = useState(false);
   const all = member.editable === 'all';
+  const shown = (group: FieldGroup) => !member.hidden.includes(group);
   const form = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
@@ -77,6 +80,7 @@ export function MemberEditForm({ member, onDone }: { member: MemberDetail; onDon
       workplace: member.workplace ?? '',
       kcSinceYear: member.kcSinceYear ? String(member.kcSinceYear) : '',
       notes: member.notes ?? '',
+      guardianPersonId: member.guardian?.id ?? '',
     },
   });
   const { errors, isSubmitting, dirtyFields } = form.formState;
@@ -137,34 +141,51 @@ export function MemberEditForm({ member, onDone }: { member: MemberDetail; onDon
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           {all && text('legalName', 'Legal name')}
           {text('displayName', 'Display name')}
-          {all && text('initiatedName', 'Initiated name')}
+          {all && shown('spiritual') && text('initiatedName', 'Initiated name')}
           {text('locality', 'Locality')}
-          {text('email', 'Email', { type: 'email', autoComplete: 'email' })}
-          {text('phone', 'Phone', {
-            type: 'tel',
-            autoComplete: 'tel',
-            description: 'Any format, e.g. 98765 43210',
-          })}
-          {text('whatsapp', 'WhatsApp', { type: 'tel' })}
-          <NativeSelect
-            label="Gender"
-            data={[
-              { value: '', label: 'Not recorded' },
-              { value: 'male', label: 'Male' },
-              { value: 'female', label: 'Female' },
-            ]}
-            {...form.register('gender')}
-          />
-          {text('dob', 'Date of birth', { type: 'date' })}
-          {text('birthYear', 'Birth year', {
-            inputMode: 'numeric',
-            description: 'Only if the exact date isn’t known',
-          })}
-          {text('hometown', 'Hometown')}
-          {all && text('workplace', 'Workplace')}
-          {all && text('kcSinceYear', 'Connected to KC since (year)', { inputMode: 'numeric' })}
+          {/* Groups the member hid from this viewer aren't offered (the API refuses them). */}
+          {shown('contact') && text('email', 'Email', { type: 'email', autoComplete: 'email' })}
+          {shown('contact') &&
+            text('phone', 'Phone', {
+              type: 'tel',
+              autoComplete: 'tel',
+              description: 'Any format, e.g. 98765 43210',
+            })}
+          {shown('contact') && text('whatsapp', 'WhatsApp', { type: 'tel' })}
+          {shown('personal') && (
+            <NativeSelect
+              label="Gender"
+              data={[
+                { value: '', label: 'Not recorded' },
+                { value: 'male', label: 'Male' },
+                { value: 'female', label: 'Female' },
+              ]}
+              {...form.register('gender')}
+            />
+          )}
+          {shown('personal') && text('dob', 'Date of birth', { type: 'date' })}
+          {shown('personal') &&
+            text('birthYear', 'Birth year', {
+              inputMode: 'numeric',
+              description: 'Only if the exact date isn’t known',
+            })}
+          {shown('personal') && text('hometown', 'Hometown')}
+          {all && shown('work') && text('workplace', 'Workplace')}
+          {all &&
+            shown('spiritual') &&
+            text('kcSinceYear', 'Connected to KC since (year)', { inputMode: 'numeric' })}
         </SimpleGrid>
-        {all && (
+        {all && member.isMinor && (
+          <GuardianPicker
+            current={member.guardian}
+            value={form.watch('guardianPersonId')}
+            onChange={(id) => {
+              form.setValue('guardianPersonId', id, { shouldDirty: true });
+            }}
+            excludeId={member.id}
+          />
+        )}
+        {all && !member.hidden.includes('notes') && (
           <Textarea
             label="Notes"
             description="Visible to this member and their leaders"

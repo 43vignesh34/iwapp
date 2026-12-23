@@ -1,19 +1,41 @@
-import type { MemberDetail } from '@iwapp/shared';
-import { Badge, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import type { FieldGroup, MemberDetail } from '@iwapp/shared';
+import {
+  Alert,
+  Anchor,
+  Badge,
+  Button,
+  Card,
+  Group,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ArchiveActions } from './ArchiveActions';
 import { MemberEditForm } from './MemberEditForm';
+import { PrivacyPanel } from './PrivacyPanel';
 
 const ROLE_LABEL = { member: 'Member', leader: 'Leader', co_leader: 'Co-leader' } as const;
 const GENDER_LABEL = { male: 'Male', female: 'Female' } as const;
 
-function Field({ label, value }: { label: string; value: string | number | null }) {
+function Field({
+  label,
+  value,
+  hidden = false,
+}: {
+  label: string;
+  value: string | number | null;
+  hidden?: boolean;
+}) {
   return (
     <div>
       <Text size="xs" c="dimmed" tt="uppercase">
         {label}
       </Text>
-      <Text>{value ?? '—'}</Text>
+      {/* Masked by the API (ADR 0023): say so, rather than look empty. */}
+      {hidden ? <Text fs="italic">Hidden by the member</Text> : <Text>{value ?? '—'}</Text>}
     </div>
   );
 }
@@ -53,6 +75,7 @@ export function birthLabel(dob: string | null, birthYear: number | null, today =
 export function MemberProfile({ member }: { member: MemberDetail }) {
   const [editing, setEditing] = useState(false);
   const canEdit = member.editable !== 'none';
+  const hid = (g: FieldGroup) => member.hidden.includes(g);
   return (
     <Stack maw={640}>
       <Group justify="space-between" align="flex-start" wrap="nowrap">
@@ -62,6 +85,11 @@ export function MemberProfile({ member }: { member: MemberDetail }) {
             {member.status === 'archived' && (
               <Badge color="gray.8" variant="filled">
                 Archived
+              </Badge>
+            )}
+            {member.isMinor && (
+              <Badge color="indigo.9" variant="filled">
+                Minor
               </Badge>
             )}
           </Group>
@@ -79,6 +107,25 @@ export function MemberProfile({ member }: { member: MemberDetail }) {
           </Button>
         )}
       </Group>
+      {member.isMinor && (
+        // A minor needs a linked guardian, whose consent counts (spec §6, ADR 0024).
+        <Alert color={member.guardian ? 'blue' : 'yellow'} role="status">
+          {member.guardian ? (
+            <>
+              Guardian:{' '}
+              <Anchor
+                renderRoot={(props) => (
+                  <Link to="/members/$id" params={{ id: member.guardian?.id ?? '' }} {...props} />
+                )}
+              >
+                {member.guardian.displayName}
+              </Anchor>
+            </>
+          ) : (
+            <strong>Under 18 with no guardian linked yet.</strong>
+          )}
+        </Alert>
+      )}
       <Card withBorder>
         {editing ? (
           <MemberEditForm
@@ -90,20 +137,32 @@ export function MemberProfile({ member }: { member: MemberDetail }) {
         ) : (
           <Stack gap="lg">
             <Section title="Contact">
-              <Field label="Email" value={member.email} />
-              <Field label="Phone" value={member.phoneE164} />
-              <Field label="WhatsApp" value={member.whatsappE164} />
+              <Field hidden={hid('contact')} label="Email" value={member.email} />
+              <Field hidden={hid('contact')} label="Phone" value={member.phoneE164} />
+              <Field hidden={hid('contact')} label="WhatsApp" value={member.whatsappE164} />
               <Field label="Locality" value={member.locality} />
             </Section>
             <Section title="Personal">
-              <Field label="Gender" value={member.gender ? GENDER_LABEL[member.gender] : null} />
-              <Field label="Born" value={birthLabel(member.dob, member.birthYear)} />
-              <Field label="Hometown" value={member.hometown} />
+              <Field
+                hidden={hid('personal')}
+                label="Gender"
+                value={member.gender ? GENDER_LABEL[member.gender] : null}
+              />
+              <Field
+                hidden={hid('personal')}
+                label="Born"
+                value={birthLabel(member.dob, member.birthYear)}
+              />
+              <Field hidden={hid('personal')} label="Hometown" value={member.hometown} />
               <Field label="Status" value={member.status} />
             </Section>
             <Section title="Spiritual and work">
-              <Field label="Connected to KC since" value={member.kcSinceYear} />
-              <Field label="Workplace" value={member.workplace} />
+              <Field
+                hidden={hid('spiritual')}
+                label="Connected to KC since"
+                value={member.kcSinceYear}
+              />
+              <Field hidden={hid('work')} label="Workplace" value={member.workplace} />
             </Section>
             {member.notes && (
               <Stack gap="xs">
@@ -116,6 +175,7 @@ export function MemberProfile({ member }: { member: MemberDetail }) {
           </Stack>
         )}
       </Card>
+      {!editing && <PrivacyPanel member={member} />}
       {!editing && <ArchiveActions member={member} />}
       <Card withBorder>
         <Title order={3} size="h5" mb="xs">
