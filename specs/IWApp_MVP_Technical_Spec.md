@@ -1,6 +1,6 @@
 # IWApp MVP Technical Specification
 
-ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) and 2026-12-20 (leaders add users in scope, ADR 0017) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
+ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) 2026-12-20 (leaders add users in scope, ADR 0017) and 2026-12-21 (leaders disable users in scope, ADR 0018) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
 > The shared Claude doc is the master copy; this file is the snapshot Claude Code builds from.
 
 ## 1. Summary and decisions for approval
@@ -226,7 +226,7 @@ Access is denied unless a rule allows it. Each rule combines a role, a scope and
 
 - After sign-in, the API issues its own session: a 15-minute access JWT and a rotating 14-day refresh token. Both are `HttpOnly`, `Secure`, `SameSite=Strict` cookies, with a CSRF double-submit token on writes.
 
-- Signing out, or an admin disabling a user, revokes all of that user's sessions.
+- Signing out, or an admin or a leader in scope disabling a user, revokes all of that user's sessions. Only an admin disables an admin, nobody disables themselves, and a disabled user can be enabled again (amended 21 Dec, ADR 0018).
 
 **Permissions**
 
@@ -240,7 +240,7 @@ Access is denied unless a rule allows it. Each rule combines a role, a scope and
 | Manage hierarchy and groups                      | Yes                                 | Groups they own (add or remove members, sessions, attendance)        | No                                 |
 | Record progress and attendance                   | Yes                                 | In scope                                                             | Own progress (if enabled)          |
 | Family links                                     | Yes                                 | In scope                                                             | Request a link (an admin approves) |
-| View and add users (logins) (ADR 0017)           | Yes, including granting Admin       | For members in scope; never grants Admin                             | No                                 |
+| View, add, disable and enable users (logins) (ADR 0017, 0018) | Yes, including granting Admin; never disables themselves | For members in scope; never grants Admin or disables an admin | No |
 | Export CSV, import, view audit log               | Yes                                 | No                                                                   | No                                 |
 
 A leader's scope is every unit they lead, with all units below it, plus every group they own. The Program Director and Supervising Preacher are leaders whose scope is every unit. They have the same rights as the Leader column, across the whole tree, but not Admin rights such as managing the hierarchy, export or the audit log. Scope is worked out in Postgres on each request and cached for the length of that request.

@@ -63,7 +63,7 @@ Status legend:
 | Test identity provider (§10) | ✅ | `modules/auth/test-idp.ts` |
 | **Users and invites: API** | ✅ | `GET /users` (cursor list; search by name, login email or partial phone, within scope), `GET /users/:id` (with name and locality), `POST /users` (leaders in scope; only admins grant Admin). ADR 0017; A2 PR 1 (`feat/m0-users-api`). Matrix rows and integration tests, including the simultaneous-add race |
 | **Users and invites: Admin screen** (§7 "Admin: users") | ✅ | `specs/features/admin-users.md`, ADR 0017. "Users with app access": list with search in the URL, Load more, detail page (PR #16); Add user form with scoped member picker, prefilled email, admin-only Admin checkbox, errors by field; E2E: a BV leader adds a login, desktop + 360 px, axe (A2 PR 3) |
-| **Disable user, revoking all sessions** (§6 line 229) | ⬜ | A3, the very next feature after A2 (ADR 0017 #8). Must decide whether leaders may disable |
+| **Disable user, revoking all sessions** (§6 line 229) | 📝 | `specs/features/disable-user.md`, ADR 0018: leaders in scope and admins disable; only admins disable admins; never yourself; enable again. Two PRs to build (API, web) |
 | Policy engine skeleton, `authorize()`, `/me` capabilities | ✅ | `modules/policy`, ADR 0011 |
 | Permission matrix + endpoint coverage test | ✅ | `apps/api/test/permission-matrix.int.test.ts` |
 | Seed generator v1 | ✅ | `packages/seed`. Builds Circle → Sector → BV (3 × 3 × 4 = 48 units) since PR #1 |
@@ -159,7 +159,7 @@ Status legend:
 | **A0** | Review and merge PRs #1 → #2 → #3; move the users work to its own branch. **Progress:** ✅ done (#2, #3, #13 merged 2026-12-20) | Housekeeping | — |
 | **A1** | CI: add lint, typecheck, format and dependency review to `ci.yml`; rename the job; turn on branch protection for `main` requiring green CI (a GitHub setting the developer changes). **Progress:** ✅ done (PR #7 merged 2026-12-13; branch protection on, admins included) | M0 CI | — |
 | **A2** | Users: list/search/detail/add, for admins and leaders in scope (`specs/features/admin-users.md`, ADR 0017). **Progress:** ✅ done (PRs #14, #15, #16 and A2 PR 3) | M0 users | A0 |
-| **A3** | Disable a user + revoke sessions; Admin → Users "Disable" | M0 users, §6 line 229 | A2 |
+| **A3** | Disable and enable a user + revoke sessions; Admin → Users "Disable" (`specs/features/disable-user.md`, ADR 0018). **Progress:** 📝 specified | M0 users, §6 line 229 | A2 |
 | **A4** | `Idempotency-Key` middleware for POSTs | Cross-cutting | — |
 | — | **M0 complete** | | |
 | **B1** | Full `person` columns (expand migration) | M1 | A0 |
@@ -220,3 +220,4 @@ Status legend:
 | `UsersPage` placeholder says "M1"; the master spec says M0 (it's M0; the placeholder goes in A2) | ADR 0017 #10 |
 | Leaders view and add logins for members in scope; only admins grant Admin (spec D2, §6 amended) | ADR 0017 |
 | The users module reads `person` in a join (reads only, never writes) | ADR 0017 #7 |
+| Leaders disable logins in scope, and disabled logins can be enabled again (spec §6 amended) | ADR 0018 |

@@ -43,7 +43,7 @@ add user ──► invited ──(first Google sign-in)──► active ──(d
 | U4 | I add a login by picking a member, checking the prefilled email and saving. Errors say exactly what's wrong. |
 | U5 | Members never see the menu item or the pages, and the API refuses them anyway. |
 
-**Not in this feature:** disabling a login (A3, next); changing "Admin" after creation; cancelling an invite; sending emails; `Idempotency-Key` (A4).
+**Not in this feature:** disabling a login (A3: `specs/features/disable-user.md`); changing "Admin" after creation; cancelling an invite; sending emails; `Idempotency-Key` (A4).
 
 ## 5. API
 
