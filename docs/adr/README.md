@@ -22,3 +22,4 @@ Each ADR records one decision: the context, what we decided and what follows fro
 | [0016](0016-leader-required.md)               | Every level has a leader: deferred constraint triggers                 | Accepted |
 | [0017](0017-admin-users-decisions.md)         | Admin → Users: leaders add logins in scope; only admins grant admin    | Accepted |
 | [0018](0018-disable-user.md)                  | Disabling a login: leaders in scope, never yourself, admins for admins | Accepted |
+| [0019](0019-idempotency-key.md)               | Idempotency-Key: optional, per user, stored in Postgres for 24 hours   | Accepted |

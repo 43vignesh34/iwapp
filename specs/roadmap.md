@@ -137,9 +137,9 @@ Status legend:
 | Requirement (master spec) | Status | Notes |
 | --- | --- | --- |
 | `/api/v1`, problem+json with stable `code` (§7) | ✅ | |
-| Cursor pagination on every list (§7) | ◐ | Members ✅, users ⬜ |
+| Cursor pagination on every list (§7) | ✅ | Members and users (A2); each new list must follow |
 | `If-Match` on writes (§7) | ✅ | Members PATCH; each new write endpoint must follow |
-| **`Idempotency-Key` on retried POSTs** (§7) | ⬜ | Not assigned to a milestone. Proposed before more POST endpoints land (increment A4) |
+| **`Idempotency-Key` on retried POSTs** (§7) | 📝 | A4: `specs/features/idempotency-key.md`, ADR 0019. Optional header, opt-in per create route, per user, 24 h in Postgres. Two PRs to build (API, web) |
 | Audit row in the same transaction for personal-data writes (§6) | ✅ | Each new write must follow |
 | Permission matrix: every endpoint × 6 personas incl. field masking (§10) | ◐ | Coverage test exists; masking arrives with visibility |
 | Rate limits: 300/min API, 10/min sign-in (§6) | ✅ | |
@@ -160,7 +160,7 @@ Status legend:
 | **A1** | CI: add lint, typecheck, format and dependency review to `ci.yml`; rename the job; turn on branch protection for `main` requiring green CI (a GitHub setting the developer changes). **Progress:** ✅ done (PR #7 merged 2026-12-13; branch protection on, admins included) | M0 CI | — |
 | **A2** | Users: list/search/detail/add, for admins and leaders in scope (`specs/features/admin-users.md`, ADR 0017). **Progress:** ✅ done (PRs #14, #15, #16 and A2 PR 3) | M0 users | A0 |
 | **A3** | Disable and enable a user + revoke sessions; Admin → Users "Disable" (`specs/features/disable-user.md`, ADR 0018). **Progress:** ✅ done (spec PR, A3 PR 1 API, A3 PR 2 web) | M0 users, §6 line 229 | A2 |
-| **A4** | `Idempotency-Key` middleware for POSTs | Cross-cutting | — |
+| **A4** | `Idempotency-Key` for create POSTs (`specs/features/idempotency-key.md`, ADR 0019). **Progress:** 📝 specified | Cross-cutting | — |
 | — | **M0 complete** | | |
 | **B1** | Full `person` columns (expand migration) | M1 | A0 |
 | **B2** | Create and archive member (+ leader auto-add) | M1 | B1, A4 |
@@ -221,3 +221,4 @@ Status legend:
 | Leaders view and add logins for members in scope; only admins grant Admin (spec D2, §6 amended) | ADR 0017 |
 | The users module reads `person` in a join (reads only, never writes) | ADR 0017 #7 |
 | Leaders disable logins in scope, and disabled logins can be enabled again (spec §6 amended) | ADR 0018 |
+| `Idempotency-Key` is optional and applies only to create POSTs (spec §7 says "a retried POST"; it doesn't say which or whether it's required) | ADR 0019 |
