@@ -1,4 +1,6 @@
 import {
+  RecordConsentBodySchema,
+  SetVisibilityBodySchema,
   CreateMemberBodySchema,
   DuplicateQuerySchema,
   DuplicatesResponseSchema,
@@ -17,6 +19,9 @@ import {
   findDuplicates,
   getMember,
   listMembers,
+  recordConsent,
+  setVisibility,
+  withdrawConsent,
   unarchiveMember,
   updateMember,
   type Ctx,
@@ -133,6 +138,39 @@ export const membersRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
       },
     );
   }
+
+  // Consent and visibility (spec §6, ADR 0023). Guarded by state (409), not If-Match: giving
+  // consent twice or withdrawing none is refused; setting visibility is idempotent.
+  app.post(
+    '/members/:id/consent',
+    {
+      schema: {
+        tags: ['members'],
+        params: IdParams,
+        body: RecordConsentBodySchema,
+        response: { 200: MemberDetailSchema },
+      },
+    },
+    async (request) =>
+      recordConsent(app.db, ctxOf(request), request.params.id, request.body.method),
+  );
+  app.post(
+    '/members/:id/consent/withdraw',
+    { schema: { tags: ['members'], params: IdParams, response: { 200: MemberDetailSchema } } },
+    async (request) => withdrawConsent(app.db, ctxOf(request), request.params.id),
+  );
+  app.put(
+    '/members/:id/visibility',
+    {
+      schema: {
+        tags: ['members'],
+        params: IdParams,
+        body: SetVisibilityBodySchema,
+        response: { 200: MemberDetailSchema },
+      },
+    },
+    async (request) => setVisibility(app.db, ctxOf(request), request.params.id, request.body),
+  );
 
   done();
 };

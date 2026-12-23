@@ -29,6 +29,8 @@ export type Action =
   | 'member.updateAll'
   | 'member.create'
   | 'member.archive'
+  | 'member.consent'
+  | 'member.visibility'
   | 'unit.list'
   | 'unit.members'
   | 'user.list'
@@ -64,6 +66,11 @@ const RULES: Partial<Record<Action, Rule>> = {
   // unitIds is the unit they'll join. Archiving: leaders in scope, like editing (ADR 0021).
   'member.create': (actor, resource) => inScope(actor, resource),
   'member.archive': (actor, resource) => inScope(actor, resource),
+  // Consent (ADR 0023): the member gives or withdraws their own; a leader in scope records one
+  // given on paper or in person, or a withdrawal the member asked for. Who sees what is the
+  // member's choice alone (admins may set it on their behalf: admins pass every rule).
+  'member.consent': (actor, resource) => isSelf(actor, resource) || inScope(actor, resource),
+  'member.visibility': (actor, resource) => isSelf(actor, resource),
   // Everyone signed in sees the whole tree, and the names of every unit's members (ADR 0015).
   // Safe for everyone only because those responses carry basic details: no contact or
   // personal fields. Anything more goes through member.read, which stays scoped.

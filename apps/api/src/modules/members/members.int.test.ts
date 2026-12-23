@@ -492,3 +492,123 @@ describe('Typo-tolerant search and the duplicate check (M1 B3, ADR 0022)', () =>
     expect(res.json<{ items: Dupe[] }>().items).toEqual([]);
   });
 });
+
+describe('Consent and visibility (M1 B4, ADR 0023)', () => {
+  const profileAs = async (who: string) =>
+    (await get(who, `/api/v1/members/${memberId}`)).json<MemberDetail>();
+  const send = (who: string, method: 'POST' | 'PUT', url: string, body?: object) => {
+    const s = withSession(jars[who] ?? {});
+    return ctx.app.inject({
+      method,
+      url,
+      ...(body ? { payload: body } : {}),
+      cookies: s.cookies,
+      headers: s.headers,
+    });
+  };
+  beforeAll(async () => {
+    await ctx.database.db
+      .update(person)
+      .set({ phoneE164: '+919811122233', notes: 'Leaders note' })
+      .where(eq(person.id, memberId));
+  });
+
+  it('a profile with no consent recorded is flagged, and shows everything (decided 2026-12-23)', async () => {
+    const asLeader = await profileAs('bvLeader');
+    expect(asLeader.consent.status).toBe('none');
+    expect(asLeader.hidden).toEqual([]);
+    expect(asLeader.phoneE164).toBe('+919811122233');
+    expect(asLeader.visibility).toEqual({
+      contact: 'leaders',
+      personal: 'leaders',
+      work: 'leaders',
+      spiritual: 'leaders',
+    });
+  });
+
+  it('the member gives their own consent; twice is refused; a leader can’t record it as "self"', async () => {
+    expect(
+      (
+        await send('bvLeader', 'POST', `/api/v1/members/${memberId}/consent`, { method: 'self' })
+      ).json(),
+    ).toMatchObject({ status: 400, code: 'CONSENT_METHOD' });
+    const res = await send('member', 'POST', `/api/v1/members/${memberId}/consent`, {
+      method: 'self',
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<MemberDetail>().consent).toMatchObject({
+      status: 'given',
+      method: 'self',
+      noticeVersion: expect.any(String) as string,
+    });
+    expect(
+      (
+        await send('member', 'POST', `/api/v1/members/${memberId}/consent`, { method: 'self' })
+      ).json(),
+    ).toMatchObject({ status: 409, code: 'CONSENT_ALREADY_GIVEN' });
+  });
+
+  it('hiding contact from leaders masks it, blocks blind edits and phone search', async () => {
+    expect(
+      (
+        await send('bvLeader', 'PUT', `/api/v1/members/${memberId}/visibility`, {
+          contact: 'admins',
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (await send('member', 'PUT', `/api/v1/members/${memberId}/visibility`, { contact: 'admins' }))
+        .statusCode,
+    ).toBe(200);
+
+    const asLeader = await profileAs('bvLeader');
+    expect(asLeader).toMatchObject({ phoneE164: null, email: null, hidden: ['contact'] });
+    expect((await profileAs('admin')).phoneE164).toBe('+919811122233');
+    expect((await profileAs('member')).phoneE164).toBe('+919811122233');
+
+    const edit = await patch('bvLeader', { phone: '98000 00000' }, `"${String(asLeader.version)}"`);
+    expect(edit.json()).toMatchObject({ status: 403, code: 'FIELD_HIDDEN' });
+    expect(
+      (await patch('bvLeader', { hometown: 'Puri' }, `"${String(asLeader.version)}"`)).statusCode,
+    ).toBe(200);
+
+    const leaderSearch = await get('bvLeader', '/api/v1/members?q=98111%2022233');
+    expect(leaderSearch.json<MemberListResponse>().items).toEqual([]);
+    const adminSearch = await get('admin', '/api/v1/members?q=98111%2022233');
+    expect(adminSearch.json<MemberListResponse>().items.map((m) => m.id)).toEqual([memberId]);
+  });
+
+  it('"private" hides a group even from admins', async () => {
+    await send('member', 'PUT', `/api/v1/members/${memberId}/visibility`, { personal: 'private' });
+    expect((await profileAs('admin')).hidden).toEqual(['personal']);
+    expect((await profileAs('admin')).hometown).toBeNull();
+  });
+
+  it('journey 6: withdrawing consent hides every optional field and the notes from leaders, audit-logged', async () => {
+    await send('member', 'PUT', `/api/v1/members/${memberId}/visibility`, {
+      contact: 'leaders',
+      personal: 'leaders',
+    });
+    const res = await send('member', 'POST', `/api/v1/members/${memberId}/consent/withdraw`);
+    expect(res.statusCode, res.body).toBe(200);
+
+    const asLeader = await profileAs('bvLeader');
+    expect(asLeader.consent.status).toBe('withdrawn');
+    expect(asLeader.hidden).toEqual(['contact', 'personal', 'work', 'spiritual', 'notes']);
+    expect(asLeader).toMatchObject({
+      phoneE164: null,
+      hometown: null,
+      notes: null,
+      displayName: expect.any(String) as string,
+    });
+    expect((await profileAs('admin')).notes).toBe('Leaders note'); // admins review it
+    const audits = await ctx.database.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.entityId, memberId), eq(auditLog.action, 'consent.withdraw')));
+    expect(audits).toHaveLength(1);
+    expect(
+      (await send('member', 'POST', `/api/v1/members/${memberId}/consent/withdraw`)).json(),
+    ).toMatchObject({ status: 409, code: 'NO_ACTIVE_CONSENT' });
+  });
+});

@@ -3,3 +3,4 @@ export * from './auth.ts';
 export * from './person.ts';
 export * from './hierarchy.ts';
 export * from './idempotency.ts';
+export * from './privacy.ts';

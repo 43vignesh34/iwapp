@@ -42,6 +42,15 @@ export function memberDetail(overrides: Partial<MemberDetail> = {}): MemberDetai
     status: 'active',
     units: [],
     editable: 'own',
+    consent: {
+      status: 'none',
+      noticeVersion: null,
+      method: null,
+      grantedAt: null,
+      withdrawnAt: null,
+    },
+    visibility: { contact: 'leaders', personal: 'leaders', work: 'leaders', spiritual: 'leaders' },
+    hidden: [],
     version: 1,
     ...overrides,
   };

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ConsentStateSchema, FieldGroupSchema, VisibilitySchema } from './privacy.ts';
 import { UnitKindSchema } from './units.ts';
 
 export const PersonStatusSchema = z.enum(['active', 'inactive', 'moved', 'deceased', 'archived']);
@@ -104,6 +105,14 @@ export const MemberDetailSchema = z.object({
   status: PersonStatusSchema,
   units: z.array(MemberUnitSchema),
   editable: MemberEditableSchema,
+  consent: ConsentStateSchema,
+  /** Who the member lets see each group (ADR 0023). */
+  visibility: VisibilitySchema,
+  /**
+   * Groups masked for THIS viewer (their fields are null), and whether notes are. Lets the screen
+   * say "hidden by the member" instead of showing an empty field.
+   */
+  hidden: z.array(z.union([FieldGroupSchema, z.literal('notes')])),
   /** Optimistic-locking version. Also sent as the ETag header; send it back in If-Match. */
   version: z.number().int(),
 });

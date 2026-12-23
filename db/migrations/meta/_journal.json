@@ -64,6 +64,13 @@
       "when": 1798041136071,
       "tag": "0008_person_trigram_search",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798043807792,
+      "tag": "0009_consent_and_visibility",
+      "breakpoints": true
     }
   ]
 }

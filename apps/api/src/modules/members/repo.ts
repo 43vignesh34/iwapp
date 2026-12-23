@@ -1,4 +1,13 @@
-import { appUser, membership, orgUnit, person, type DbOrTx } from '@iwapp/db';
+import {
+  appUser,
+  membership,
+  orgUnit,
+  person,
+  personConsent,
+  personVisibility,
+  type DbOrTx,
+} from '@iwapp/db';
+import type { ConsentState, FieldGroup, Visibility, VisibilityLevel } from '@iwapp/shared';
 import { and, asc, eq, gt, ilike, inArray, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
 import type { Search } from './domain/search.ts';
 
@@ -43,15 +52,34 @@ export function nameMatches(text: string, legalName: AnyColumn, displayName: Any
  * A search as SQL (ADR 0022): part of a phone number; or an email, or a name with typos allowed.
  * Results never leave the searcher's scope (the scope filter runs alongside).
  */
-export function matches(search: Search) {
-  if (search.kind === 'phone') return sql`${person.phoneE164} like ${`%${search.digits}%`}`;
+export function matches(search: Search, searcher: 'admin' | 'leader') {
+  const contactOk = contactSearchableBy(searcher, person.id);
+  if (search.kind === 'phone') {
+    return and(sql`${person.phoneE164} like ${`%${search.digits}%`}`, contactOk);
+  }
   const text = search.text;
   return or(
     ilike(person.legalName, likeContains(text)),
     ilike(person.displayName, likeContains(text)),
-    ilike(person.email, likeContains(text)),
+    and(ilike(person.email, likeContains(text)), contactOk),
     nameMatches(text, person.legalName, person.displayName),
   );
+}
+
+/**
+ * May this searcher match on the person's phone or email (ADR 0023)? Otherwise a search would
+ * reveal a number the member hid. Admins: unless the member made contact `private`. Leaders:
+ * contact left at `leaders` (the default), and consent not withdrawn.
+ */
+export function contactSearchableBy(searcher: 'admin' | 'leader', personId: AnyColumn) {
+  const level = sql`(SELECT v.level FROM person_visibility v
+                     WHERE v.person_id = ${personId} AND v.field_group = 'contact')`;
+  if (searcher === 'admin') return sql`coalesce(${level}, 'leaders') <> 'private'`;
+  return sql`coalesce(${level}, 'leaders') = 'leaders' AND NOT (
+    EXISTS (SELECT 1 FROM person_consent c WHERE c.person_id = ${personId})
+    AND NOT EXISTS (SELECT 1 FROM person_consent c
+                    WHERE c.person_id = ${personId} AND c.withdrawn_at IS NULL)
+  )`;
 }
 
 /**
@@ -86,7 +114,9 @@ export async function listMembers(db: DbOrTx, filter: ListFilter) {
               and m.end_date is null
               and ${inArray(sql`m.unit_id`, [...filter.scopeUnitIds])}
           )`,
-    filter.search ? matches(filter.search) : undefined,
+    filter.search
+      ? matches(filter.search, filter.scopeUnitIds === null ? 'admin' : 'leader')
+      : undefined,
     filter.after
       ? or(
           gt(person.legalName, filter.after.legalName),
@@ -298,4 +328,102 @@ export async function findDuplicates(
     reason: r.reason,
     unitIds: r.unit_ids,
   }));
+}
+
+/** The member's consent as it stands: the latest row decides (ADR 0023). */
+export async function consentOf(db: DbOrTx, personId: string): Promise<ConsentState> {
+  const [row] = await db
+    .select()
+    .from(personConsent)
+    .where(eq(personConsent.personId, personId))
+    .orderBy(sql`${personConsent.grantedAt} DESC`, sql`${personConsent.id} DESC`)
+    .limit(1);
+  if (!row) {
+    return {
+      status: 'none',
+      noticeVersion: null,
+      method: null,
+      grantedAt: null,
+      withdrawnAt: null,
+    };
+  }
+  return {
+    status: row.withdrawnAt ? 'withdrawn' : 'given',
+    noticeVersion: row.noticeVersion,
+    method: row.method,
+    grantedAt: row.grantedAt.toISOString(),
+    withdrawnAt: row.withdrawnAt?.toISOString() ?? null,
+  };
+}
+
+/** The member's visibility choices; a group with no row is at the default, `leaders`. */
+export async function visibilityOf(db: DbOrTx, personId: string): Promise<Visibility> {
+  const rows = await db
+    .select()
+    .from(personVisibility)
+    .where(eq(personVisibility.personId, personId));
+  const out: Visibility = {
+    contact: 'leaders',
+    personal: 'leaders',
+    work: 'leaders',
+    spiritual: 'leaders',
+  };
+  for (const r of rows) out[r.fieldGroup] = r.level;
+  return out;
+}
+
+export async function insertConsent(
+  db: DbOrTx,
+  values: {
+    personId: string;
+    noticeVersion: string;
+    method: 'self' | 'paper' | 'leader';
+    by: string;
+  },
+) {
+  await db.insert(personConsent).values({
+    personId: values.personId,
+    noticeVersion: values.noticeVersion,
+    method: values.method,
+    recordedBy: values.by,
+    createdBy: values.by,
+    updatedBy: values.by,
+  });
+}
+
+/** Withdraws the consent in force; returns false if there was none. */
+export async function withdrawConsent(db: DbOrTx, personId: string, by: string): Promise<boolean> {
+  const rows = await db
+    .update(personConsent)
+    .set({
+      withdrawnAt: sql`now()`,
+      updatedBy: by,
+      updatedAt: sql`now()`,
+      version: sql`${personConsent.version} + 1`,
+    })
+    .where(and(eq(personConsent.personId, personId), isNull(personConsent.withdrawnAt)))
+    .returning({ id: personConsent.id });
+  return rows.length > 0;
+}
+
+export async function upsertVisibility(
+  db: DbOrTx,
+  personId: string,
+  changes: Partial<Record<FieldGroup, VisibilityLevel>>,
+  by: string,
+) {
+  for (const [group, level] of Object.entries(changes) as [FieldGroup, VisibilityLevel][]) {
+    await db
+      .insert(personVisibility)
+      .values({ personId, fieldGroup: group, level, createdBy: by, updatedBy: by })
+      .onConflictDoUpdate({
+        target: [personVisibility.personId, personVisibility.fieldGroup],
+        set: {
+          level,
+          updatedBy: by,
+          updatedAt: sql`now()`,
+          version: sql`${personVisibility.version} + 1`,
+        },
+      });
+  }
 }
