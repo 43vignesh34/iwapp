@@ -1,5 +1,5 @@
 /**
- * What a Users search box entry means (admin-users spec §5.2). Pure, no I/O.
+ * What a search box entry means (Members and Users; admin-users spec §5.2). Pure, no I/O.
  *
  * Only digits and phone punctuation, with at least 4 digits → part of a phone number. Stored
  * phones are E.164 ("+919845012345"), so we match on digits only. Partial matches are allowed

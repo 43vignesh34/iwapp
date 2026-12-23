@@ -59,7 +59,7 @@ export const MemberSummarySchema = z.object({
 export type MemberSummary = z.infer<typeof MemberSummarySchema>;
 
 export const MemberListQuerySchema = z.object({
-  /** Name search (case-insensitive, contains). Typo-tolerant search arrives in M1 (pg_trgm). */
+  /** Name or email (typo-tolerant for names, ADR 0022), or 4+ digits of a phone number. */
   q: z.string().trim().min(1).max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   /** Opaque: pass back the previous page's `nextCursor`. */
@@ -154,3 +154,32 @@ export const CreateMemberBodySchema = MemberFieldsSchema.partial()
   .required({ legalName: true, displayName: true, locality: true })
   .extend({ unitId: z.uuid().optional() });
 export type CreateMemberBody = z.infer<typeof CreateMemberBodySchema>;
+
+/**
+ * GET /api/v1/members/duplicates: likely duplicates before adding someone (spec §3, journey 4;
+ * ADR 0022). Send at least one of the three.
+ */
+export const DuplicateQuerySchema = z
+  .object({
+    legalName: z.string().trim().min(2).max(100).optional(),
+    phone: z.string().trim().min(7).max(25).optional(),
+    email: z
+      .email()
+      .transform((e) => e.toLowerCase())
+      .optional(),
+  })
+  .refine((q) => q.legalName ?? q.phone ?? q.email, { message: 'Send a name, phone or email' });
+export type DuplicateQuery = z.infer<typeof DuplicateQuerySchema>;
+
+/** One likely duplicate: basic details only (like the unit lists, ADR 0015), plus why it matched. */
+export const DuplicateCandidateSchema = z.object({
+  id: z.uuid(),
+  displayName: z.string(),
+  bhaktiVriksha: z.string().nullable(),
+  reason: z.enum(['phone', 'email', 'name']),
+  archived: z.boolean(),
+  /** Whether the asker may open this person's profile (in their scope, or they're an admin). */
+  canOpen: z.boolean(),
+});
+export const DuplicatesResponseSchema = z.object({ items: z.array(DuplicateCandidateSchema) });
+export type DuplicatesResponse = z.infer<typeof DuplicatesResponseSchema>;

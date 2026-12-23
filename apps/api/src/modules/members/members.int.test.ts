@@ -1,4 +1,4 @@
-import { appUser, auditLog, orgUnit, person } from '@iwapp/db';
+import { appUser, auditLog, membership, orgUnit, person } from '@iwapp/db';
 import { TEST_USERS } from '@iwapp/seed';
 import type { MemberDetail, MemberListResponse } from '@iwapp/shared';
 import { and, eq } from 'drizzle-orm';
@@ -401,5 +401,94 @@ describe('Adding and archiving members (M1 B2, ADR 0021)', () => {
       status: 409,
       code: 'MEMBER_ALREADY_ARCHIVED',
     });
+  });
+});
+
+describe('Typo-tolerant search and the duplicate check (M1 B3, ADR 0022)', () => {
+  let radhikaId: string;
+  beforeAll(async () => {
+    const db = ctx.database.db;
+    const [dwarka] = await db
+      .select()
+      .from(orgUnit)
+      .where(eq(orgUnit.name, 'Dwarka Bhakti Vriksha'));
+    const [srirangam] = await db
+      .select()
+      .from(orgUnit)
+      .where(eq(orgUnit.name, 'Srirangam Bhakti Vriksha'));
+    if (!dwarka || !srirangam) throw new Error('fixture missing');
+    const [radhika, faraway] = await db
+      .insert(person)
+      .values([
+        {
+          legalName: 'Radhika Sharma',
+          displayName: 'Radhika',
+          locality: 'Hoodi',
+          phoneE164: '+919900011122',
+          email: 'radhika.s@example.com',
+        },
+        { legalName: 'Radhika Sharma', displayName: 'Radhika S', locality: 'Varthur' },
+      ])
+      .returning();
+    if (!radhika || !faraway) throw new Error('insert failed');
+    radhikaId = radhika.id;
+    await db.insert(membership).values([
+      { personId: radhika.id, unitId: dwarka.id, unitKind: 'bhakti_vriksha', role: 'member' },
+      { personId: faraway.id, unitId: srirangam.id, unitKind: 'bhakti_vriksha', role: 'member' },
+    ]);
+  });
+
+  const names = async (who: string, q: string) =>
+    (await get(who, `/api/v1/members?limit=100&q=${encodeURIComponent(q)}`))
+      .json<MemberListResponse>()
+      .items.map((m) => m.displayName);
+
+  it('finds "Radhika" when you type "Radika", but only inside your scope', async () => {
+    expect(await names('bvLeader', 'Radika')).toEqual(['Radhika']); // not Srirangam's
+    expect((await names('admin', 'Radika')).sort()).toEqual(['Radhika', 'Radhika S']);
+  });
+
+  it('searches by email and by part of a phone number', async () => {
+    expect(await names('bvLeader', 'radhika.s@')).toEqual(['Radhika']);
+    expect(await names('bvLeader', '99000 111')).toEqual(['Radhika']);
+  });
+
+  const dupes = (who: string, query: string) => get(who, `/api/v1/members/duplicates?${query}`);
+  interface Dupe {
+    id: string;
+    displayName: string;
+    reason: string;
+    canOpen: boolean;
+    bhaktiVriksha: string | null;
+  }
+
+  it('flags the same phone (any format) first, then similar names, across BVs', async () => {
+    const res = await dupes('bvLeader', 'legalName=Radhka%20Sharma&phone=99000%2011122');
+    expect(res.statusCode, res.body).toBe(200);
+    const items = res.json<{ items: Dupe[] }>().items;
+    expect(items[0]).toMatchObject({ id: radhikaId, reason: 'phone', canOpen: true });
+    // The Srirangam namesake is shown (it may be the same person), but can't be opened.
+    expect(items).toContainEqual(
+      expect.objectContaining({
+        displayName: 'Radhika S',
+        reason: 'name',
+        canOpen: false,
+        bhaktiVriksha: 'Srirangam Bhakti Vriksha',
+      }),
+    );
+    // Basic details only: no phone or email in the answer.
+    expect(res.body).not.toContain('9900011122');
+  });
+
+  it('flags the same email, and needs at least one thing to check (400)', async () => {
+    const byEmail = (await dupes('admin', 'email=RADHIKA.S@example.com')).json<{ items: Dupe[] }>();
+    expect(byEmail.items[0]).toMatchObject({ id: radhikaId, reason: 'email' });
+    expect((await dupes('admin', '')).statusCode).toBe(400);
+    expect((await dupes('member', 'legalName=Radhika')).statusCode).toBe(403);
+  });
+
+  it('finds nothing for a name nobody has', async () => {
+    const res = await dupes('admin', 'legalName=Zebedee%20Quixote');
+    expect(res.json<{ items: Dupe[] }>().items).toEqual([]);
   });
 });

@@ -1,10 +1,11 @@
 import { appUser, membership, orgUnit, person, type DbOrTx } from '@iwapp/db';
-import { and, asc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
+import type { Search } from './domain/search.ts';
 
 export interface ListFilter {
   /** null = no scope filter (admins). Otherwise only people in one of these units. */
   scopeUnitIds: readonly string[] | null;
-  q?: string;
+  search?: Search;
   limit: number;
   after?: { legalName: string; id: string };
   /** Archived members are left out unless this is true (ADR 0021). */
@@ -14,6 +15,43 @@ export interface ListFilter {
 /** Escapes LIKE wildcards in user input, so "50%" searches for "50%", not "50 then anything". */
 function likeContains(input: string): string {
   return `%${input.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/** Per word, at least this pg_trgm similarity counts as a typo (measured: ADR 0022). */
+const WORD_SIMILARITY = 0.4;
+
+/**
+ * Typo-tolerant name match (ADR 0022): EVERY word typed must start, or nearly match, some word
+ * of the legal or display name. "Radika" finds "Radhika Sharma" (0.5); "test bv" doesn't match
+ * "Test Other Leader", because "bv" matches none of its words. Used by Members and Users.
+ * Words split on anything not a letter or digit. POSIX classes, not "\s": a backslash in a JS
+ * template literal is silently dropped, which turned "\s+" into "s+" (split on the letter s).
+ */
+export function nameMatches(text: string, legalName: AnyColumn, displayName: AnyColumn) {
+  // At least one letter or digit: otherwise "every word matches" is vacuously true ("%" → all).
+  return sql`${text} ~ '[[:alnum:]]' AND NOT EXISTS (
+    SELECT 1 FROM unnest(regexp_split_to_array(lower(${text}), '[^[:alnum:]]+')) AS t(tok)
+    WHERE tok <> '' AND NOT EXISTS (
+      SELECT 1
+      FROM unnest(regexp_split_to_array(lower(${legalName} || ' ' || ${displayName}), '[^[:alnum:]]+')) AS w(word)
+      WHERE starts_with(word, tok) OR similarity(tok, word) >= ${WORD_SIMILARITY}
+    )
+  )`;
+}
+
+/**
+ * A search as SQL (ADR 0022): part of a phone number; or an email, or a name with typos allowed.
+ * Results never leave the searcher's scope (the scope filter runs alongside).
+ */
+export function matches(search: Search) {
+  if (search.kind === 'phone') return sql`${person.phoneE164} like ${`%${search.digits}%`}`;
+  const text = search.text;
+  return or(
+    ilike(person.legalName, likeContains(text)),
+    ilike(person.displayName, likeContains(text)),
+    ilike(person.email, likeContains(text)),
+    nameMatches(text, person.legalName, person.displayName),
+  );
 }
 
 /**
@@ -48,12 +86,7 @@ export async function listMembers(db: DbOrTx, filter: ListFilter) {
               and m.end_date is null
               and ${inArray(sql`m.unit_id`, [...filter.scopeUnitIds])}
           )`,
-    filter.q
-      ? or(
-          ilike(person.legalName, likeContains(filter.q)),
-          ilike(person.displayName, likeContains(filter.q)),
-        )
-      : undefined,
+    filter.search ? matches(filter.search) : undefined,
     filter.after
       ? or(
           gt(person.legalName, filter.after.legalName),
@@ -214,4 +247,55 @@ export async function activeBvIdsAmong(db: DbOrTx, unitIds: string[]): Promise<s
       ),
     );
   return rows.map((r) => r.id);
+}
+
+/**
+ * Likely duplicates of someone about to be added (ADR 0022): the same phone, the same email, or a
+ * legal name at least 0.5 similar (pg_trgm). Looks across the WHOLE congregation, archived people
+ * included, because a duplicate is often outside the adder's scope. Returns basic details only.
+ */
+export async function findDuplicates(
+  db: DbOrTx,
+  probe: { legalName?: string; phoneE164?: string; email?: string },
+  limit = 5,
+) {
+  const reasons = [
+    probe.phoneE164 ? sql`CASE WHEN p.phone_e164 = ${probe.phoneE164} THEN 'phone' END` : null,
+    probe.email ? sql`CASE WHEN p.email = ${probe.email} THEN 'email' END` : null,
+    probe.legalName
+      ? sql`CASE WHEN similarity(p.legal_name, ${probe.legalName}) >= 0.5 THEN 'name' END`
+      : null,
+  ].filter((r) => r !== null);
+  if (reasons.length === 0) return [];
+  const result = await db.execute<{
+    id: string;
+    display_name: string;
+    status: string;
+    bhakti_vriksha: string | null;
+    reason: 'phone' | 'email' | 'name';
+    unit_ids: string[];
+  }>(sql`
+    SELECT * FROM (
+      SELECT p.id, p.display_name, p.status,
+             COALESCE(${sql.join(reasons, sql`, `)}) AS reason,
+             ${probe.legalName ? sql`similarity(p.legal_name, ${probe.legalName})` : sql`0`} AS score,
+             (SELECT u.name FROM membership m JOIN org_unit u ON u.id = m.unit_id
+               WHERE m.person_id = p.id AND m.end_date IS NULL AND m.role = 'member'
+                 AND m.unit_kind = 'bhakti_vriksha' LIMIT 1) AS bhakti_vriksha,
+             ARRAY(SELECT m.unit_id::text FROM membership m
+                    WHERE m.person_id = p.id AND m.end_date IS NULL) AS unit_ids
+      FROM person p
+    ) AS candidates
+    WHERE reason IS NOT NULL
+    ORDER BY CASE reason WHEN 'phone' THEN 0 WHEN 'email' THEN 1 ELSE 2 END, score DESC, id
+    LIMIT ${limit}
+  `);
+  return result.rows.map((r) => ({
+    id: r.id,
+    displayName: r.display_name,
+    archived: r.status === 'archived',
+    bhaktiVriksha: r.bhakti_vriksha,
+    reason: r.reason,
+    unitIds: r.unit_ids,
+  }));
 }

@@ -1,6 +1,8 @@
 import type { Db } from '@iwapp/db';
 import type {
   CreateMemberBody,
+  DuplicateQuery,
+  DuplicatesResponse,
   MemberDetail,
   MemberListResponse,
   UpdateMemberBody,
@@ -12,6 +14,7 @@ import { activeUnitIdsOf, addUnitMember, findUnit, leadsAnything } from '../hier
 import { assertAllowed, authorize, type PersonResource } from '../policy/index.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
 import { normalizePhone } from './domain/phone.ts';
+import { classifySearch } from './domain/search.ts';
 import { leaderOnlyFieldsIn, resolveBirth, type BirthProblem } from './domain/profile.ts';
 import * as repo from './repo.ts';
 
@@ -29,7 +32,7 @@ export async function listMembers(
   assertAllowed(ctx.actor, 'member.list');
   const rows = await repo.listMembers(db, {
     scopeUnitIds: ctx.actor.isAdmin ? null : [...ctx.actor.scopeUnitIds],
-    q: query.q,
+    search: query.q ? classifySearch(query.q) : undefined,
     includeArchived: query.includeArchived,
     limit: query.limit,
     after: query.cursor ? decodeCursor(query.cursor) : undefined,
@@ -344,3 +347,28 @@ export const archiveMember = (db: Db, ctx: Ctx, id: string, expectedVersion: num
 
 export const unarchiveMember = (db: Db, ctx: Ctx, id: string, expectedVersion: number) =>
   setArchived(db, ctx, id, expectedVersion, false);
+
+/**
+ * Likely duplicates of someone about to be added (ADR 0022). For whoever may add members. Looks
+ * across everyone, because the duplicate is often in another BV, but answers with names and BVs
+ * only, which every signed-in user may see anyway (ADR 0015).
+ */
+export async function findDuplicates(
+  db: Db,
+  ctx: Ctx,
+  query: DuplicateQuery,
+): Promise<DuplicatesResponse> {
+  assertAllowed(ctx.actor, 'member.list');
+  const phoneE164 = query.phone ? (normalizePhone(query.phone) ?? undefined) : undefined;
+  const rows = await repo.findDuplicates(db, {
+    legalName: query.legalName,
+    phoneE164,
+    email: query.email,
+  });
+  return {
+    items: rows.map(({ unitIds, ...row }) => ({
+      ...row,
+      canOpen: authorize(ctx.actor, 'member.read', { type: 'person', id: row.id, unitIds }),
+    })),
+  };
+}

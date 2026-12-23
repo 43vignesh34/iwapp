@@ -1,6 +1,6 @@
 import { appUser, membership, person, type DbOrTx } from '@iwapp/db';
 import { and, asc, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
-import type { Search } from './domain/search.ts';
+import { nameMatches, type Search } from '../members/index.ts';
 
 /*
  * This module READS the person table (names, locality) in joins, but never writes it: the
@@ -76,6 +76,8 @@ export async function listUsers(db: DbOrTx, filter: UserListFilter) {
           ilike(person.legalName, likeContains(search.text)),
           ilike(person.displayName, likeContains(search.text)),
           ilike(appUser.email, likeContains(search.text)),
+          // Typo-tolerant names, as on Members (ADR 0022).
+          nameMatches(search.text, person.legalName, person.displayName),
         )
       : undefined,
     filter.after

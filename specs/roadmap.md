@@ -77,8 +77,8 @@ Status legend:
 | Full `person` columns (§5: initiated name, gender, DOB/birth year, hometown, workplace, kc_since_year, WhatsApp, notes, guardian) | ✅ | **API built (B1 PR 1):** migration 0007, `GET`/`PATCH /members/:id` carry every field plus `editable`; members change own contact and personal fields, leaders in scope all (`member.updateAll`); `specs/features/member-profile.md`, ADR 0020. **Web (B1 PR 2):** profile grouped into Contact, Personal, Spiritual and work, Notes; the edit form shows only what `editable` allows; component tests M0 minimal `person` (ADR 0006 #2); expand-only migration |
 | Create a member (admin; leader → auto-added to their unit) | ✅ | **API built (B2 PR 1):** `POST /members` (Idempotency-Key), leaders into a BV in scope (their only BV by default); ADR 0021. **Web (B2 PR 2):** Add member form (BV picker, Idempotency-Key), E2E: a BV leader adds a member |
 | Archive a member | ✅ | **API built (B2 PR 1):** archive/unarchive with If-Match; archived people leave lists and counts; refused while leading or with a usable login; ADR 0021. **Web (B2 PR 2):** Archive (confirm) / Unarchive on the profile, Archived badge, Show archived switch; E2E archive and back |
-| Duplicate check: phone, email, fuzzy name (journey 4) | ⬜ | Needs `pg_trgm`. Journey 4's "link as spouse" also needs Family (M2) |
-| Search with typo tolerance (`pg_trgm`) | ◐ | `ILIKE` contains search only |
+| Duplicate check: phone, email, fuzzy name (journey 4) | ◐ | **API built (B3 PR 1):** `GET /members/duplicates`, across everyone, basic details only; warns, doesn't block; ADR 0022. **Next:** warning in the Add member form (B3 PR 2). Journey 4's "link as spouse" needs Family (M2) |
+| Search with typo tolerance (`pg_trgm`) | ◐ | **API built (B3 PR 1):** migration 0008; every typed word starts or nearly matches (≥ 0.4) a name word; also email and partial phone; users list too. **Next:** search box label (B3 PR 2) |
 | Consent capture: `person_consent`, notice version, method (journey 6) | ⬜ | §6 Privacy |
 | Field visibility: `person_visibility` + masking | ⬜ | §5, §6. The permission matrix must also test masking |
 | Minors: guardian link and guardian consent; contact fields admin-only | ⬜ | §6. **Not assigned to a milestone in the master spec**; proposed here for M1 with consent |
@@ -164,7 +164,7 @@ Status legend:
 | — | **M0 complete** | | |
 | **B1** | Full `person` columns (expand migration) (`specs/features/member-profile.md`, ADR 0020). **Progress:** ✅ done (B1 PR 1 API, PR 2 web) | M1 | A0 |
 | **B2** | Create and archive member (+ leader auto-add) (`specs/features/add-archive-member.md`, ADR 0021). **Progress:** ✅ done (B2 PR 1 API, PR 2 web) | M1 | B1, A4 |
-| **B3** | `pg_trgm` search + duplicate check | M1 | B1 |
+| **B3** | `pg_trgm` search + duplicate check (`specs/features/search-duplicates.md`, ADR 0022). **Progress:** ◐ API built; web next | M1 | B1 |
 | **B4** | Consent + visibility + masking + minors | M1, journey 6 | B1 |
 | **B5** | Audit view (`GET /audit`, screen) | M1 | — |
 | **B6** | Faro in the web app | M1 (ADR 0006) | — |
@@ -222,4 +222,5 @@ Status legend:
 | The users module reads `person` in a join (reads only, never writes) | ADR 0017 #7 |
 | Leaders disable logins in scope, and disabled logins can be enabled again (spec §6 amended) | ADR 0018 |
 | Archiving keeps memberships; refused while leading or with a usable login (spec silent) | ADR 0021 |
+| The duplicate check warns but doesn't block, and looks beyond the adder's scope with basic details only | ADR 0022 |
 | `Idempotency-Key` is optional and applies only to create POSTs (spec §7 says "a retried POST"; it doesn't say which or whether it's required) | ADR 0019 |

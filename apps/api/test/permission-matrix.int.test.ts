@@ -141,6 +141,13 @@ export const MATRIX: MatrixRow[] = [
     },
   },
   {
+    method: 'GET',
+    route: '/api/v1/members/duplicates',
+    url: () => '/api/v1/members/duplicates?legalName=Test%20Member',
+    // Whoever may add members (ADR 0022). Names and BVs only, so no scope filter.
+    expect: { ...ALL_SIGNED_IN(200), member: 403 },
+  },
+  {
     method: 'POST',
     route: '/api/v1/members',
     url: () => '/api/v1/members',
