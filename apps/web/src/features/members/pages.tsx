@@ -1,4 +1,17 @@
-import { Alert, Anchor, Button, Loader, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import {
+  Alert,
+  Anchor,
+  Badge,
+  Button,
+  Group,
+  Loader,
+  Stack,
+  Switch,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -20,18 +33,33 @@ function LoadError({ error }: { error: Error }) {
 export function MembersPage() {
   const [search, setSearch] = useState('');
   const [q] = useDebouncedValue(search.trim(), 300);
-  const list = useInfiniteQuery(membersListQuery(q));
+  const [showArchived, setShowArchived] = useState(false);
+  const list = useInfiniteQuery(membersListQuery(q, showArchived));
   const members = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const { data: me } = useMe();
+  const canAdd = me?.capabilities.includes('members.create') === true;
 
   return (
     <Stack maw={860}>
-      <Title order={2}>Members</Title>
+      <Group justify="space-between">
+        <Title order={2}>Members</Title>
+        {canAdd && (
+          <Button renderRoot={(props) => <Link to="/members/new" {...props} />}>Add member</Button>
+        )}
+      </Group>
       <TextInput
         label="Search by name"
         placeholder="e.g. Radhika"
         value={search}
         onChange={(e) => {
           setSearch(e.currentTarget.value);
+        }}
+      />
+      <Switch
+        label="Show archived"
+        checked={showArchived}
+        onChange={(e) => {
+          setShowArchived(e.currentTarget.checked);
         }}
       />
       {list.isPending && <Loader aria-label="Loading members" />}
@@ -62,6 +90,11 @@ export function MembersPage() {
                     >
                       {m.displayName}
                     </Anchor>
+                    {m.status === 'archived' && (
+                      <Badge ml="xs" size="sm" color="gray.8" variant="filled">
+                        Archived
+                      </Badge>
+                    )}
                     <Text size="sm" c="dimmed">
                       {m.legalName}
                     </Text>

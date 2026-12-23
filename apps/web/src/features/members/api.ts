@@ -1,6 +1,7 @@
 import {
   MemberDetailSchema,
   MemberListResponseSchema,
+  type CreateMemberBody,
   type MemberDetail,
   type UpdateMemberBody,
 } from '@iwapp/shared';
@@ -10,17 +11,18 @@ import { api } from '../../lib/api';
 /** Server state lives in TanStack Query (spec §7). Query keys name what's cached. */
 export const memberKeys = {
   all: ['members'] as const,
-  list: (q: string) => ['members', 'list', q] as const,
+  list: (q: string, includeArchived = false) => ['members', 'list', q, includeArchived] as const,
   detail: (id: string) => ['members', 'detail', id] as const,
 };
 
-export const membersListQuery = (q: string) =>
+export const membersListQuery = (q: string, includeArchived = false) =>
   infiniteQueryOptions({
-    queryKey: memberKeys.list(q),
+    queryKey: memberKeys.list(q, includeArchived),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams({ limit: '30' });
       if (q) params.set('q', q);
+      if (includeArchived) params.set('includeArchived', 'true');
       if (pageParam) params.set('cursor', pageParam);
       return api(`/members?${params.toString()}`, { schema: MemberListResponseSchema });
     },
@@ -42,6 +44,39 @@ export async function updateMember(
     method: 'PATCH',
     body: changes,
     ifMatch: member.version, // optimistic locking: "I'm editing version N"
+    schema: MemberDetailSchema,
+  });
+  queryClient.setQueryData(memberKeys.detail(member.id), updated);
+  await queryClient.invalidateQueries({ queryKey: [...memberKeys.all, 'list'] });
+  return updated;
+}
+
+/** Adds a member (ADR 0021). The same key on a retry of the same add, so it happens once. */
+export async function createMember(
+  queryClient: QueryClient,
+  body: CreateMemberBody,
+  idempotencyKey: string,
+): Promise<MemberDetail> {
+  const created = await api('/members', {
+    method: 'POST',
+    body,
+    idempotencyKey,
+    schema: MemberDetailSchema,
+  });
+  queryClient.setQueryData(memberKeys.detail(created.id), created);
+  await queryClient.invalidateQueries({ queryKey: [...memberKeys.all, 'list'] });
+  return created;
+}
+
+/** Archives a member, or brings them back (ADR 0021). */
+export async function setArchived(
+  queryClient: QueryClient,
+  member: Pick<MemberDetail, 'id' | 'version'>,
+  action: 'archive' | 'unarchive',
+): Promise<MemberDetail> {
+  const updated = await api(`/members/${member.id}/${action}`, {
+    method: 'POST',
+    ifMatch: member.version,
     schema: MemberDetailSchema,
   });
   queryClient.setQueryData(memberKeys.detail(member.id), updated);
