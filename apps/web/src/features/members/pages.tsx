@@ -90,18 +90,12 @@ export function MembersPage() {
 }
 
 function MemberById({ id }: { id: string }) {
-  const { data: me } = useMe();
   const member = useQuery(memberQuery(id));
   if (member.isPending) return <Loader aria-label="Loading profile" />;
   if (member.error) return <LoadError error={member.error} />;
-  // Members edit themselves, admins anyone, leaders anyone in their scope (ADR 0015). A leader
-  // can only OPEN profiles in their scope (the API 403s the rest), so a leader who got this far
-  // may edit. The API checks every save on its own anyway.
-  const canEdit =
-    me?.person.id === id ||
-    me?.user.isAdmin === true ||
-    me?.capabilities.includes('members.view') === true;
-  return <MemberProfile member={member.data} canEdit={canEdit} />;
+  // What the viewer may change comes from the API (`editable`, ADR 0020): field-level rights
+  // depend on who is looking at whom, which /me can't say.
+  return <MemberProfile member={member.data} />;
 }
 
 export function MemberPage({ id }: { id: string }) {
