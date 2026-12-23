@@ -143,3 +143,35 @@ test('a BV leader adds a login in their BV, disables it and enables it again (AD
   // The list shows every status badge (invited, active), so axe checks all their colours.
   await expectAccessible(page);
 });
+
+test('a BV leader adds a member to their BV, archives them and brings them back (ADR 0021)', async ({
+  page,
+}, testInfo) => {
+  await signInAs(page, 'BV leader (Dwarka)');
+  await openMenu(page);
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Members' })
+    .click();
+  await page.getByRole('link', { name: 'Add member' }).click();
+  await expect(page.getByRole('heading', { name: 'Add member' })).toBeVisible();
+  await expectAccessible(page);
+
+  const name = `E2E Newcomer ${testInfo.project.name}`;
+  await page.getByLabel('Legal name').fill(name);
+  await page.getByLabel(/^Display name/).fill(name);
+  await page.getByLabel('Locality').fill('Hoodi');
+  // No BV picked: a BV leader's new member joins their own BV.
+  await page.getByRole('button', { name: 'Add member' }).click();
+  await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  await expect(page.getByText('Dwarka Bhakti Vriksha')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Archive' }).click();
+  const dialog = page.getByRole('dialog', { name: `Archive ${name}?` });
+  await expect(dialog).toHaveCSS('opacity', '1'); // axe mid-fade misreads contrast (see above)
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Archive' }).click();
+  await expect(page.getByText('Archived', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Unarchive' }).click();
+  await expect(page.getByRole('button', { name: 'Archive' })).toBeVisible();
+});

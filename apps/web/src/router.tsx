@@ -10,6 +10,7 @@ import {
 import { meQuery } from './features/auth/api';
 import { SignInPage } from './features/auth/SignInPage';
 import { useCallback } from 'react';
+import { AddMemberForm } from './features/members/AddMemberForm';
 import { MemberPage, MembersPage, ProfilePage } from './features/members/pages';
 import { AppLayout } from './features/shell/AppLayout';
 import { UnitMembersPage } from './features/units/UnitMembersPage';
@@ -65,6 +66,21 @@ const membersRoute = createRoute({
     if (!context.me.capabilities.includes('members.view')) throw redirect({ to: '/profile' });
   },
   component: MembersPage,
+});
+
+// A static path wins over $id, so /members/new never reaches the profile route.
+const addMemberRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/members/new',
+  beforeLoad: ({ context }) => {
+    if (!context.me.capabilities.includes('members.create')) throw redirect({ to: '/profile' });
+  },
+  component: function AddMemberRouteComponent() {
+    const navigate = addMemberRoute.useNavigate();
+    return (
+      <AddMemberForm onAdded={(id) => void navigate({ to: '/members/$id', params: { id } })} />
+    );
+  },
 });
 
 const memberRoute = createRoute({
@@ -159,6 +175,7 @@ const routeTree = rootRoute.addChildren([
     indexRoute,
     profileRoute,
     membersRoute,
+    addMemberRoute,
     memberRoute,
     unitsRoute,
     unitRoute,

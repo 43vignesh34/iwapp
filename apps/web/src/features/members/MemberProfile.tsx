@@ -1,6 +1,7 @@
 import type { MemberDetail } from '@iwapp/shared';
 import { Badge, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
+import { ArchiveActions } from './ArchiveActions';
 import { MemberEditForm } from './MemberEditForm';
 
 const ROLE_LABEL = { member: 'Member', leader: 'Leader', co_leader: 'Co-leader' } as const;
@@ -56,7 +57,14 @@ export function MemberProfile({ member }: { member: MemberDetail }) {
     <Stack maw={640}>
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <div>
-          <Title order={2}>{member.displayName}</Title>
+          <Group gap="xs">
+            <Title order={2}>{member.displayName}</Title>
+            {member.status === 'archived' && (
+              <Badge color="gray.8" variant="filled">
+                Archived
+              </Badge>
+            )}
+          </Group>
           <Text c="dimmed">{member.legalName}</Text>
           {member.initiatedName && <Text c="dimmed">{member.initiatedName}</Text>}
         </div>
@@ -108,6 +116,7 @@ export function MemberProfile({ member }: { member: MemberDetail }) {
           </Stack>
         )}
       </Card>
+      {!editing && <ArchiveActions member={member} />}
       <Card withBorder>
         <Title order={3} size="h5" mb="xs">
           Units
