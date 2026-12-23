@@ -42,3 +42,19 @@ export async function addUser(queryClient: QueryClient, body: InviteUserBody): P
   await queryClient.invalidateQueries({ queryKey: [...userKeys.all, 'list'] });
   return user;
 }
+
+/** Switches a login off (signing them out everywhere) or on again (ADR 0018). */
+export async function changeUserStatus(
+  queryClient: QueryClient,
+  user: Pick<UserDetail, 'id' | 'version'>,
+  action: 'disable' | 'enable',
+): Promise<UserDetail> {
+  const updated = await api(`/users/${user.id}/${action}`, {
+    method: 'POST',
+    ifMatch: user.version,
+    schema: UserDetailSchema,
+  });
+  queryClient.setQueryData(userKeys.detail(updated.id), updated);
+  await queryClient.invalidateQueries({ queryKey: [...userKeys.all, 'list'] });
+  return updated;
+}
