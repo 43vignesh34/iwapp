@@ -612,3 +612,96 @@ describe('Consent and visibility (M1 B4, ADR 0023)', () => {
     ).toMatchObject({ status: 409, code: 'NO_ACTIVE_CONSENT' });
   });
 });
+
+describe('Minors and guardians (M1 B4b, ADR 0024)', () => {
+  const send = (who: string, method: 'POST', url: string, body?: object) => {
+    const s = withSession(jars[who] ?? {});
+    return ctx.app.inject({
+      method,
+      url,
+      ...(body ? { payload: body } : {}),
+      cookies: s.cookies,
+      headers: s.headers,
+    });
+  };
+  let childId: string;
+  beforeAll(async () => {
+    const dwarka = (
+      await ctx.database.db.select().from(orgUnit).where(eq(orgUnit.name, 'Dwarka Bhakti Vriksha'))
+    )[0];
+    const res = await send('admin', 'POST', '/api/v1/members', {
+      legalName: 'Little Gopal',
+      displayName: 'Gopal Jr',
+      locality: 'Hoodi',
+      dob: '2013-06-01',
+      phone: '98450 77777',
+      unitId: dwarka?.id,
+    });
+    childId = res.json<MemberDetail>().id;
+  });
+  const child = async (who: string) =>
+    (await get(who, `/api/v1/members/${childId}`)).json<MemberDetail>();
+
+  it('flags a minor and keeps their contact details for admins only', async () => {
+    const asLeader = await child('bvLeader');
+    expect(asLeader).toMatchObject({ isMinor: true, guardian: null, phoneE164: null });
+    expect(asLeader.hidden).toContain('contact');
+    expect((await child('admin')).phoneE164).toBe('+919845077777');
+    const search = await get('bvLeader', '/api/v1/members?q=98450%2077777');
+    expect(search.json<MemberListResponse>().items).toEqual([]);
+  });
+
+  it('needs a guardian before consent, and only a guardian’s (not "self")', async () => {
+    expect(
+      (
+        await send('bvLeader', 'POST', `/api/v1/members/${childId}/consent`, { method: 'paper' })
+      ).json(),
+    ).toMatchObject({ status: 409, code: 'GUARDIAN_REQUIRED' });
+    const before = await child('bvLeader');
+    const linked = await patch2(
+      'bvLeader',
+      childId,
+      { guardianPersonId: memberId },
+      before.version,
+    );
+    expect(linked.statusCode, linked.body).toBe(200);
+    expect(linked.json<MemberDetail>().guardian).toMatchObject({ id: memberId });
+    const consent = await send('bvLeader', 'POST', `/api/v1/members/${childId}/consent`, {
+      method: 'paper',
+    });
+    expect(consent.json<MemberDetail>().consent.status).toBe('given');
+  });
+
+  it('a guardian must be another adult member; members can’t set it', async () => {
+    const v = (await child('admin')).version;
+    expect((await patch2('admin', childId, { guardianPersonId: childId }, v)).json()).toMatchObject(
+      { status: 400, code: 'GUARDIAN_INVALID' },
+    );
+    const other = await send('admin', 'POST', '/api/v1/members', {
+      legalName: 'Tiny Tot',
+      displayName: 'Tot',
+      locality: 'Hoodi',
+      birthYear: 2015,
+    });
+    expect(
+      (
+        await patch2('admin', childId, { guardianPersonId: other.json<MemberDetail>().id }, v)
+      ).json(),
+    ).toMatchObject({ status: 400, code: 'GUARDIAN_INVALID' });
+    const own = (await get('member', `/api/v1/members/${memberId}`)).json<MemberDetail>();
+    expect(
+      (await patch('member', { guardianPersonId: childId }, `"${String(own.version)}"`)).statusCode,
+    ).toBe(403);
+  });
+});
+
+const patch2 = (who: string, id: string, body: object, version: number) => {
+  const s = withSession(jars[who] ?? {});
+  return ctx.app.inject({
+    method: 'PATCH',
+    url: `/api/v1/members/${id}`,
+    payload: body,
+    cookies: s.cookies,
+    headers: { ...s.headers, 'if-match': `"${String(version)}"` },
+  });
+};

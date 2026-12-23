@@ -75,7 +75,13 @@ export function contactSearchableBy(searcher: 'admin' | 'leader', personId: AnyC
   const level = sql`(SELECT v.level FROM person_visibility v
                      WHERE v.person_id = ${personId} AND v.field_group = 'contact')`;
   if (searcher === 'admin') return sql`coalesce(${level}, 'leaders') <> 'private'`;
-  return sql`coalesce(${level}, 'leaders') = 'leaders' AND NOT (
+  // ...and not a minor, whose contact details are admin-only (ADR 0024): same rule as isMinor().
+  return sql`coalesce(${level}, 'leaders') = 'leaders' AND NOT coalesce(
+    (SELECT CASE
+       WHEN p.dob IS NOT NULL THEN p.dob > current_date - interval '18 years'
+       WHEN p.birth_year IS NOT NULL THEN extract(year FROM current_date) - p.birth_year <= 18
+       ELSE false END
+     FROM person p WHERE p.id = ${personId}), false) AND NOT (
     EXISTS (SELECT 1 FROM person_consent c WHERE c.person_id = ${personId})
     AND NOT EXISTS (SELECT 1 FROM person_consent c
                     WHERE c.person_id = ${personId} AND c.withdrawn_at IS NULL)
@@ -197,6 +203,7 @@ export type PersonChanges = Partial<
     | 'workplace'
     | 'kcSinceYear'
     | 'notes'
+    | 'guardianPersonId'
   >
 >;
 

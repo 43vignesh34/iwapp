@@ -23,11 +23,13 @@ export function hiddenFor(
   viewer: Viewer,
   visibility: Visibility,
   consent: ConsentState['status'],
+  minor = false,
 ): Hidden[] {
   if (viewer === 'self') return [];
   if (viewer === 'admin') return FIELD_GROUPS.filter((g) => visibility[g] === 'private');
   if (consent === 'withdrawn') return [...FIELD_GROUPS, 'notes'];
-  return FIELD_GROUPS.filter((g) => visibility[g] !== 'leaders');
+  // A minor's contact details are for admins only (spec §6 Minors, ADR 0024).
+  return FIELD_GROUPS.filter((g) => visibility[g] !== 'leaders' || (minor && g === 'contact'));
 }
 
 /** Blanks the profile fields of hidden groups (and notes) for this viewer. */

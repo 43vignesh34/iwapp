@@ -27,3 +27,4 @@ Each ADR records one decision: the context, what we decided and what follows fro
 | [0021](0021-create-and-archive-members.md)          | Adding and archiving members                                           | Accepted |
 | [0022](0022-typo-tolerant-search-and-duplicates.md) | Typo-tolerant search and the duplicate check, with pg_trgm             | Accepted |
 | [0023](0023-consent-and-visibility.md)              | Consent and field visibility                                           | Accepted |
+| [0024](0024-minors-and-guardians.md)                | Minors and guardians                                                   | Accepted |

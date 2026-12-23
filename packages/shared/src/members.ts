@@ -31,6 +31,7 @@ export const LEADER_ONLY_FIELDS = [
   'workplace',
   'kcSinceYear',
   'notes',
+  'guardianPersonId',
 ] as const;
 
 const year = z.number().int().min(1900).max(2100);
@@ -113,6 +114,9 @@ export const MemberDetailSchema = z.object({
    * say "hidden by the member" instead of showing an empty field.
    */
   hidden: z.array(z.union([FieldGroupSchema, z.literal('notes')])),
+  /** Under 18, or possibly (only a birth year known). Contact details are then admin-only. */
+  isMinor: z.boolean(),
+  guardian: z.object({ id: z.uuid(), displayName: z.string() }).nullable(),
   /** Optimistic-locking version. Also sent as the ETag header; send it back in If-Match. */
   version: z.number().int(),
 });
@@ -146,6 +150,8 @@ const MemberFieldsSchema = z.object({
   workplace: optionalText(100),
   kcSinceYear: year.nullable(),
   notes: optionalText(2000),
+  /** A minor's guardian: another member (spec §6 Minors, ADR 0024). */
+  guardianPersonId: z.uuid().nullable(),
 });
 
 export const UpdateMemberBodySchema = MemberFieldsSchema.partial().refine(
