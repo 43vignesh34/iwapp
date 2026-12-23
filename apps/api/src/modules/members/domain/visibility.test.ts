@@ -40,6 +40,11 @@ describe('hiddenFor', () => {
     ]);
   });
 
+  it('hides a minor’s contact details from leaders, not from admins (ADR 0024)', () => {
+    expect(hiddenFor('leader', open, 'given', true)).toEqual(['contact']);
+    expect(hiddenFor('admin', open, 'given', true)).toEqual([]);
+  });
+
   it('treats "no consent recorded" like consent given (decided 2026-12-23)', () => {
     expect(hiddenFor('leader', open, 'none')).toEqual([]);
   });

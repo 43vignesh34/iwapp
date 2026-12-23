@@ -278,4 +278,16 @@ function addProfileDetails(people: SeedPerson[], seed: number) {
     if (p.phoneE164 && f.datatype.boolean(0.7)) p.whatsappE164 = p.phoneE164;
     if (f.datatype.boolean(0.1)) p.notes = f.helpers.arrayElement(NOTES);
   }
+  // A few minors (spec §10 "a few are minors linked to guardians"; ADR 0024): every 40th person
+  // after the test users, with the person before them as guardian (always an adult here).
+  for (let i = 46; i < people.length; i += 40) {
+    const child = people[i];
+    const guardian = people[i - 1];
+    if (!child || !guardian) continue;
+    child.dob = f.date.between({ from: '2011-01-01', to: '2014-12-31' }).toISOString().slice(0, 10);
+    child.birthYear = Number(child.dob.slice(0, 4));
+    child.kcSinceYear = null;
+    child.workplace = null;
+    child.guardianPersonId = guardian.id;
+  }
 }

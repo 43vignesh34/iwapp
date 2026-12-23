@@ -81,7 +81,7 @@ Status legend:
 | Search with typo tolerance (`pg_trgm`) | ✅ | **API built (B3 PR 1):** migration 0008; every typed word starts or nearly matches (≥ 0.4) a name word; also email and partial phone; users list too. **Web (B3 PR 2):** "Search by name, phone or email" |
 | Consent capture: `person_consent`, notice version, method (journey 6) | ◐ | **API built (B4a):** give, withdraw (journey 6), no-consent profiles flagged but visible (developer's choice); ADR 0023. **Next:** web, minors (B4b) |
 | Field visibility: `person_visibility` + masking | ◐ | **API built (B4a):** levels per group, masking in one place, no blind edits, phone/email search respects it; matrix rows; ADR 0023. **Next:** web |
-| Minors: guardian link and guardian consent; contact fields admin-only | ⬜ | §6. **Not assigned to a milestone in the master spec**; proposed here for M1 with consent |
+| Minors: guardian link and guardian consent; contact fields admin-only | ◐ | **API built (B4b):** possibly-under-18 rule, contact admin-only, adult guardian link, guardian's consent only; seed minors; ADR 0024. **Next:** web |
 | Audit log write path | ✅ | `modules/audit`, append-only (migration 0001) |
 | Audit log view: `GET /audit`, Admin → Audit screen | ⬜ | §7 resources and screens |
 | Faro (browser telemetry) | ⏸→⬜ | Moved here by ADR 0006 |
@@ -165,7 +165,7 @@ Status legend:
 | **B1** | Full `person` columns (expand migration) (`specs/features/member-profile.md`, ADR 0020). **Progress:** ✅ done (B1 PR 1 API, PR 2 web) | M1 | A0 |
 | **B2** | Create and archive member (+ leader auto-add) (`specs/features/add-archive-member.md`, ADR 0021). **Progress:** ✅ done (B2 PR 1 API, PR 2 web) | M1 | B1, A4 |
 | **B3** | `pg_trgm` search + duplicate check (`specs/features/search-duplicates.md`, ADR 0022). **Progress:** ✅ done (B3 PR 1 API, PR 2 web); journey 4's link-as-spouse waits for Family (M2) | M1 | B1 |
-| **B4** | Consent + visibility + masking + minors (ADR 0023). **Progress:** ◐ consent and visibility API built; minors and web next | M1, journey 6 | B1 |
+| **B4** | Consent + visibility + masking + minors (ADR 0023). **Progress:** ◐ API built (consent, visibility, minors); web next | M1, journey 6 | B1 |
 | **B5** | Audit view (`GET /audit`, screen) | M1 | — |
 | **B6** | Faro in the web app | M1 (ADR 0006) | — |
 | — | **M1 complete** | | |

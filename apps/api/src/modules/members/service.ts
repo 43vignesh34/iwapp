@@ -17,6 +17,7 @@ import { decodeCursor, encodeCursor } from './cursor.ts';
 import { normalizePhone } from './domain/phone.ts';
 import { classifySearch } from './domain/search.ts';
 import { leaderOnlyFieldsIn, resolveBirth, type BirthProblem } from './domain/profile.ts';
+import { isMinor } from './domain/minor.ts';
 import { hiddenFor, hiddenInputs, mask, type Viewer } from './domain/visibility.ts';
 import * as repo from './repo.ts';
 
@@ -67,15 +68,24 @@ function viewerOf(ctx: Ctx, resource: PersonResource): Viewer {
   return ctx.actor.isAdmin ? 'admin' : 'leader';
 }
 
-async function privacyFor(db: Db, ctx: Ctx, resource: PersonResource) {
+const today = () => new Date().toISOString().slice(0, 10);
+
+async function privacyFor(
+  db: Db,
+  ctx: Ctx,
+  resource: PersonResource,
+  row: { dob: string | null; birthYear: number | null },
+) {
   const [consent, visibility] = await Promise.all([
     repo.consentOf(db, resource.id),
     repo.visibilityOf(db, resource.id),
   ]);
+  const minor = isMinor(row.dob, row.birthYear, today());
   return {
     consent,
     visibility,
-    hidden: hiddenFor(viewerOf(ctx, resource), visibility, consent.status),
+    minor,
+    hidden: hiddenFor(viewerOf(ctx, resource), visibility, consent.status, minor),
   };
 }
 
@@ -85,7 +95,10 @@ async function toDetail(
   row: NonNullable<Awaited<ReturnType<typeof repo.findPerson>>>,
   resource: PersonResource,
 ) {
-  const privacy = await privacyFor(db, ctx, resource);
+  const privacy = await privacyFor(db, ctx, resource, row);
+  const guardian = row.guardianPersonId
+    ? await repo.findPerson(db, row.guardianPersonId)
+    : undefined;
   const detail: MemberDetail = {
     id: row.id,
     legalName: row.legalName,
@@ -108,6 +121,8 @@ async function toDetail(
     consent: privacy.consent,
     visibility: privacy.visibility,
     hidden: privacy.hidden,
+    isMinor: privacy.minor,
+    guardian: guardian ? { id: guardian.id, displayName: guardian.displayName } : null,
     version: row.version,
   };
   // Masking happens here, in ONE place, so no route can forget it (ADR 0023).
@@ -140,6 +155,7 @@ function toPersonChanges(
     'workplace',
     'kcSinceYear',
     'notes',
+    'guardianPersonId',
   ] as const;
   for (const key of copied) {
     if (body[key] !== undefined) Object.assign(changes, { [key]: body[key] });
@@ -154,6 +170,14 @@ function toPersonChanges(
   }
   Object.assign(changes, birth.changes);
   return changes;
+}
+
+/** A guardian is another, adult member (ADR 0024). */
+async function assertValidGuardian(db: Db, personId: string, guardianId: string) {
+  const guardian = guardianId === personId ? undefined : await repo.findPerson(db, guardianId);
+  if (!guardian || isMinor(guardian.dob, guardian.birthYear, today())) {
+    throw new AppError('invalid', 'GUARDIAN_INVALID', 'The guardian must be another adult member.');
+  }
 }
 
 /** Normalises a phone-like field to E.164, or refuses it with a field-specific code. */
@@ -189,13 +213,14 @@ export async function updateMember(
   // A member changes their own contact and personal fields; the rest needs a leader in scope.
   if (leaderOnlyFieldsIn(body).length > 0) assertAllowed(ctx.actor, 'member.updateAll', resource);
   // Nobody changes a field they aren't allowed to see (ADR 0023).
-  const { hidden } = await privacyFor(db, ctx, resource);
+  const { hidden } = await privacyFor(db, ctx, resource, before);
   const blind = hiddenInputs(body, hidden);
   if (blind.length > 0) {
     throw new AppError('forbidden', 'FIELD_HIDDEN', `The member has hidden: ${blind.join(', ')}.`);
   }
 
   const changes = toPersonChanges(body, before);
+  if (body.guardianPersonId) await assertValidGuardian(db, id, body.guardianPersonId);
   const diff = diffFields(before, changes);
   if (Object.keys(diff).length === 0) {
     if (before.version !== expectedVersion) {
@@ -439,7 +464,16 @@ export async function recordConsent(
   const { row, resource } = await loadPersonResource(db, id);
   assertAllowed(ctx.actor, 'member.consent', resource);
   const isSelf = id === ctx.actor.personId;
-  if (isSelf !== (method === 'self')) {
+  // A minor's consent is their guardian's (spec §6): recorded on paper or by a leader, never
+  // online by the minor, and only once a guardian is linked (ADR 0024).
+  if (isMinor(row.dob, row.birthYear, today())) {
+    if (method === 'self') {
+      throw new AppError('invalid', 'CONSENT_METHOD', 'A guardian gives consent for a minor.');
+    }
+    if (!row.guardianPersonId) {
+      throw new AppError('conflict', 'GUARDIAN_REQUIRED', 'Link their guardian first.');
+    }
+  } else if (isSelf !== (method === 'self')) {
     throw new AppError(
       'invalid',
       'CONSENT_METHOD',

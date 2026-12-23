@@ -51,6 +51,8 @@ export function memberDetail(overrides: Partial<MemberDetail> = {}): MemberDetai
     },
     visibility: { contact: 'leaders', personal: 'leaders', work: 'leaders', spiritual: 'leaders' },
     hidden: [],
+    isMinor: false,
+    guardian: null,
     version: 1,
     ...overrides,
   };
