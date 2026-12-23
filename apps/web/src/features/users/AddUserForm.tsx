@@ -1,8 +1,8 @@
-import type { MemberSummary } from '@iwapp/shared';
+import type { InviteUserBody, MemberSummary } from '@iwapp/shared';
 import { Alert, Button, Checkbox, Group, Select, Stack, TextInput, Title } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { ApiError } from '../../lib/api';
@@ -54,6 +54,16 @@ export function AddUserForm({ onAdded }: { onAdded: (userId: string) => void }) 
   });
   const { errors, isSubmitting } = form.formState;
 
+  // One Idempotency-Key per distinct add (ADR 0019): pressing Add user again with the same
+  // values (a retry after a lost answer, or a double click) reuses it, so the login is added
+  // once. Change anything and it's a different request, so it gets a new key.
+  const attempt = useRef<{ body: string; key: string } | null>(null);
+  function keyFor(body: InviteUserBody): string {
+    const json = JSON.stringify(body);
+    if (attempt.current?.body !== json) attempt.current = { body: json, key: crypto.randomUUID() };
+    return attempt.current.key;
+  }
+
   /** Prefill the login email from the member's contact email, unless you've typed one. */
   async function prefillEmail(personId: string) {
     if (form.getFieldState('email').isDirty) return;
@@ -67,11 +77,12 @@ export function AddUserForm({ onAdded }: { onAdded: (userId: string) => void }) 
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      const user = await addUser(queryClient, {
+      const body: InviteUserBody = {
         personId: values.personId,
         email: values.email.trim().toLowerCase(),
         isAdmin: canGrantAdmin && values.isAdmin,
-      });
+      };
+      const user = await addUser(queryClient, body, keyFor(body));
       onAdded(user.id);
     } catch (error) {
       const mapped = error instanceof ApiError && error.code ? FIELD_ERRORS[error.code] : undefined;
