@@ -37,8 +37,11 @@ export const usersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
   app.post(
     '/users',
     {
+      // A retried add with the same Idempotency-Key gets the first answer (ADR 0019).
+      config: { idempotent: true },
       schema: {
         tags: ['users'],
+        headers: z.object({ 'idempotency-key': z.string().optional() }),
         body: InviteUserBodySchema,
         response: { 201: UserDetailSchema },
       },

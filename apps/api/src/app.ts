@@ -23,6 +23,7 @@ import { membersRoutes } from './modules/members/index.ts';
 import { usersRoutes } from './modules/users/index.ts';
 import { registerActorScope } from './plugins/actor-scope.ts';
 import { registerDocs } from './plugins/docs.ts';
+import { registerIdempotency } from './plugins/idempotency.ts';
 import { registerProblemHandlers } from './plugins/problem.ts';
 import { requestIdFrom } from './plugins/request-id.ts';
 import { registerSecurity } from './plugins/security.ts';
@@ -96,6 +97,8 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}) {
     timeWindow: '1 minute',
     keyGenerator: (request) => request.actor?.userId ?? request.ip,
   });
+  // Idempotency-Key on create POSTs that opt in (ADR 0019). Before the routes, so it covers them.
+  registerIdempotency(app);
 
   await app.register(healthRoutes);
   await app.register(authRoutes, { prefix: API_BASE_PATH, key });

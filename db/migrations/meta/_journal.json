@@ -43,6 +43,13 @@
       "when": 1795875468185,
       "tag": "0005_leader_required",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797841964409,
+      "tag": "0006_idempotency_key",
+      "breakpoints": true
     }
   ]
 }
