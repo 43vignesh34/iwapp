@@ -1,8 +1,10 @@
-import type { CreateMemberBody } from '@iwapp/shared';
+import type { CreateMemberBody, DuplicatesResponse } from '@iwapp/shared';
 import {
   Alert,
+  Anchor,
   Button,
   Group,
+  List,
   NativeSelect,
   SimpleGrid,
   Stack,
@@ -10,13 +12,14 @@ import {
   Title,
 } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { ApiError } from '../../lib/api';
 import { zodResolver } from '../../lib/zod-resolver';
 import { unitsQuery } from '../units/api';
-import { createMember } from './api';
+import { createMember, findDuplicates } from './api';
 
 const FormSchema = z.object({
   legalName: z.string().trim().min(1, 'Required').max(100),
@@ -27,6 +30,8 @@ const FormSchema = z.object({
   unitId: z.string(),
 });
 type FormValues = z.infer<typeof FormSchema>;
+
+const REASON = { phone: 'phone number', email: 'email', name: 'name' } as const;
 
 /** API error codes, shown under the field they're about. */
 const FIELD_FOR_CODE: Record<string, keyof FormValues> = {
@@ -58,6 +63,11 @@ export function AddMemberForm({ onAdded }: { onAdded: (id: string) => void }) {
   });
   const { errors, isSubmitting } = form.formState;
 
+  // Duplicate check (ADR 0022): before the first save of these details, look for likely
+  // duplicates; if there are any, show them and save only when the adder says "Add anyway".
+  const [dupes, setDupes] = useState<DuplicatesResponse['items']>([]);
+  const checkedFor = useRef<string | null>(null);
+
   // One Idempotency-Key per distinct add (ADR 0019): the same values again reuse it.
   const attempt = useRef<{ body: string; key: string } | null>(null);
   const keyFor = (body: CreateMemberBody) => {
@@ -75,6 +85,22 @@ export function AddMemberForm({ onAdded }: { onAdded: (id: string) => void }) {
       ...(v.email ? { email: v.email.toLowerCase() } : {}),
       ...(v.unitId ? { unitId: v.unitId } : {}),
     };
+    const probe = {
+      legalName: body.legalName,
+      phone: body.phone ?? undefined,
+      email: body.email ?? undefined,
+    };
+    const probeKey = JSON.stringify(probe);
+    if (checkedFor.current !== probeKey) {
+      checkedFor.current = probeKey;
+      try {
+        const found = (await findDuplicates(probe)).items;
+        setDupes(found);
+        if (found.length > 0) return; // show the warning; "Add anyway" submits again
+      } catch {
+        // The check is a help, not a gate: if it fails, carry on and save.
+      }
+    }
     try {
       const created = await createMember(queryClient, body, keyFor(body));
       onAdded(created.id);
@@ -139,9 +165,34 @@ export function AddMemberForm({ onAdded }: { onAdded: (id: string) => void }) {
             error={errors.unitId?.message}
           />
         </SimpleGrid>
+        {dupes.length > 0 && (
+          // No `title`: Mantine colours a light Alert's title in a shade that fails contrast (axe).
+          <Alert color="yellow" role="status">
+            <strong>This person may already be here.</strong>
+            <List size="sm" spacing={4}>
+              {dupes.map((d) => (
+                <List.Item key={d.id}>
+                  {d.canOpen ? (
+                    <Anchor
+                      renderRoot={(props) => (
+                        <Link to="/members/$id" params={{ id: d.id }} {...props} />
+                      )}
+                    >
+                      {d.displayName}
+                    </Anchor>
+                  ) : (
+                    d.displayName
+                  )}
+                  {d.bhaktiVriksha ? `, ${d.bhaktiVriksha}` : ''} · same {REASON[d.reason]}
+                  {d.archived ? ' (archived)' : ''}
+                </List.Item>
+              ))}
+            </List>
+          </Alert>
+        )}
         <Group justify="flex-end">
           <Button type="submit" loading={isSubmitting}>
-            Add member
+            {dupes.length > 0 ? 'Add anyway' : 'Add member'}
           </Button>
         </Group>
       </Stack>

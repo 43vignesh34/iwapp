@@ -42,6 +42,10 @@ const problem = (status: number, code: string, detail: string) =>
     { status },
   );
 
+const noDuplicates = http.get('*/api/v1/members/duplicates', () =>
+  HttpResponse.json({ items: [] }),
+);
+
 function renderAt(path: string) {
   const history = createMemoryHistory({ initialEntries: [path] });
   render(<App history={history} />);
@@ -60,6 +64,7 @@ describe('Add member (ADR 0021)', () => {
     server.use(
       handlers.me(leader),
       http.get('*/api/v1/units', () => HttpResponse.json(UNITS)),
+      noDuplicates,
       http.post('*/api/v1/members', async ({ request }) => {
         sent.push({ body: await request.json(), key: request.headers.get('idempotency-key') });
         return HttpResponse.json(memberDetail({ id: id(9), displayName: 'Gopal' }), {
@@ -88,6 +93,7 @@ describe('Add member (ADR 0021)', () => {
     server.use(
       handlers.me(leader),
       http.get('*/api/v1/units', () => HttpResponse.json(UNITS)),
+      noDuplicates,
       http.post('*/api/v1/members', () =>
         problem(400, 'UNIT_REQUIRED', 'Pick the Bhakti Vriksha they join.'),
       ),
@@ -100,6 +106,47 @@ describe('Add member (ADR 0021)', () => {
     const select = screen.getByLabelText(/^Bhakti Vriksha/);
     expect(select).toHaveTextContent('Dwarka Bhakti Vriksha');
     expect(select).not.toHaveTextContent('Sector 1.1');
+  });
+
+  it('warns about likely duplicates first, and adds only on "Add anyway"', async () => {
+    let posts = 0;
+    server.use(
+      handlers.me(leader),
+      http.get('*/api/v1/units', () => HttpResponse.json(UNITS)),
+      http.get('*/api/v1/members/duplicates', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: id(7),
+              displayName: 'Gopal',
+              bhaktiVriksha: 'Puri Bhakti Vriksha',
+              reason: 'name',
+              archived: false,
+              canOpen: false,
+            },
+          ],
+        }),
+      ),
+      http.post('*/api/v1/members', () => {
+        posts += 1;
+        return HttpResponse.json(memberDetail({ id: id(9), displayName: 'Gopal' }), {
+          status: 201,
+        });
+      }),
+      http.get('*/api/v1/members/:id', () =>
+        HttpResponse.json(memberDetail({ id: id(9), displayName: 'Gopal' })),
+      ),
+    );
+    renderAt('/members/new');
+    await fillBasics();
+    await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
+
+    const warning = await screen.findByRole('status');
+    expect(warning).toHaveTextContent('Gopal, Puri Bhakti Vriksha · same name');
+    expect(posts).toBe(0); // nothing saved yet
+    await userEvent.click(screen.getByRole('button', { name: 'Add anyway' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Gopal' })).toBeInTheDocument();
+    expect(posts).toBe(1);
   });
 
   it('keeps people without members.create away from the form', async () => {
