@@ -127,6 +127,9 @@ test('a BV leader adds a login in their BV, disables it and enables it again (AD
   // Disable needs a confirm (the dialog is checked for accessibility too); Enable doesn't.
   await page.getByRole('button', { name: 'Disable' }).click();
   const dialog = page.getByRole('dialog', { name: `Disable ${name}'s login?` });
+  // Mantine fades the dialog in. axe blends text with opacity, so checking mid-fade "fails"
+  // contrast on a slow CI runner (half-transparent dark text looks grey). Wait until it's solid.
+  await expect(dialog).toHaveCSS('opacity', '1');
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Disable' }).click();
   await expect(dialog).toBeHidden();
@@ -137,4 +140,6 @@ test('a BV leader adds a login in their BV, disables it and enables it again (AD
 
   await page.getByRole('link', { name: 'Back to Users' }).click();
   await expect(page.getByRole('row').filter({ hasText: email })).toContainText('invited');
+  // The list shows every status badge (invited, active), so axe checks all their colours.
+  await expectAccessible(page);
 });
