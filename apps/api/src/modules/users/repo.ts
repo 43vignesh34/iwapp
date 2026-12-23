@@ -1,6 +1,6 @@
 import { appUser, membership, person, type DbOrTx } from '@iwapp/db';
 import { and, asc, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
-import { nameMatches, type Search } from '../members/index.ts';
+import { contactSearchableBy, nameMatches, type Search } from '../members/index.ts';
 
 /*
  * This module READS the person table (names, locality) in joins, but never writes it: the
@@ -70,7 +70,13 @@ export async function listUsers(db: DbOrTx, filter: UserListFilter) {
               and m.end_date is null
               and ${inArray(sql`m.unit_id`, [...filter.scopeUnitIds])}
           )`,
-    search?.kind === 'phone' ? sql`${person.phoneE164} like ${`%${search.digits}%`}` : undefined,
+    search?.kind === 'phone'
+      ? and(
+          sql`${person.phoneE164} like ${`%${search.digits}%`}`,
+          // Never match a number the member hid from this searcher (ADR 0023).
+          contactSearchableBy(filter.scopeUnitIds === null ? 'admin' : 'leader', person.id),
+        )
+      : undefined,
     search?.kind === 'text'
       ? or(
           ilike(person.legalName, likeContains(search.text)),

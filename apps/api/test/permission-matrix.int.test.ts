@@ -11,7 +11,7 @@
  *   postHolder        preacher@       the Supervising Preacher (ADR 0013): a leader over the whole tree
  *   admin             admin@
  */
-import { appUser, membership, orgUnit, person } from '@iwapp/db';
+import { appUser, membership, orgUnit, person, personConsent } from '@iwapp/db';
 import { TEST_USERS } from '@iwapp/seed';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -51,6 +51,8 @@ interface Fixtures {
   /** A fresh Dwarka person (no login, leads nothing), one per call: to archive (active) or
    *  unarchive (archived). Still at version 1. */
   nextDwarkaPersonToArchive: (status: 'active' | 'archived') => string;
+  /** A fresh Dwarka person for a privacy row, one per call (`withdraw` ones have consent). */
+  nextDwarkaPersonFor: (pool: 'consent' | 'withdraw' | 'visibility') => string;
   /** The person's current version, for If-Match (it changes as rows succeed). */
   versionOf: (personId: string) => Promise<number>;
 }
@@ -169,6 +171,35 @@ export const MATRIX: MatrixRow[] = [
     // Leaders in scope, like editing every field (ADR 0021).
     expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
   })),
+  {
+    method: 'POST',
+    route: '/api/v1/members/{id}/consent',
+    url: (fx) => `/api/v1/members/${fx.nextDwarkaPersonFor('consent')}/consent`,
+    // Consent given on paper: leaders in scope and admins record it (ADR 0023).
+    body: () => ({ method: 'paper' }),
+    expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/members/{id}/consent/withdraw',
+    url: (fx) => `/api/v1/members/${fx.nextDwarkaPersonFor('withdraw')}/consent/withdraw`,
+    expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
+  },
+  {
+    method: 'PUT',
+    route: '/api/v1/members/{id}/visibility',
+    url: (fx) => `/api/v1/members/${fx.nextDwarkaPersonFor('visibility')}/visibility`,
+    body: () => ({ contact: 'admins' }),
+    // The member's own choice; admins may set it for them. Leaders never (ADR 0023).
+    expect: {
+      anonymous: 401,
+      member: 403,
+      leaderInScope: 403,
+      leaderOutOfScope: 403,
+      postHolder: 403,
+      admin: 200,
+    },
+  },
   {
     method: 'GET',
     route: '/api/v1/members/{id}',
@@ -302,9 +333,47 @@ beforeAll(async () => {
     toArchive[status] = people.map((r) => r.id);
   }
   const nextToArchive = { active: 0, archived: 0 };
+  const privacyPools = {
+    consent: [] as string[],
+    withdraw: [] as string[],
+    visibility: [] as string[],
+  };
+  for (const pool of ['consent', 'withdraw', 'visibility'] as const) {
+    const people = await ctx.database.db
+      .insert(person)
+      .values(
+        PERSONAS.map((p) => ({
+          legalName: `Privacy ${pool} ${p}`,
+          displayName: p,
+          locality: 'Hoodi',
+        })),
+      )
+      .returning({ id: person.id });
+    await ctx.database.db.insert(membership).values(
+      people.map((s) => ({
+        personId: s.id,
+        unitId: dwarka.id,
+        unitKind: 'bhakti_vriksha' as const,
+        role: 'member' as const,
+      })),
+    );
+    if (pool === 'withdraw') {
+      await ctx.database.db.insert(personConsent).values(
+        people.map((s) => ({
+          personId: s.id,
+          noticeVersion: 'test',
+          method: 'paper' as const,
+          recordedBy: member?.id ?? s.id,
+        })),
+      );
+    }
+    privacyPools[pool] = people.map((r) => r.id);
+  }
+  const nextPrivacy = { consent: 0, withdraw: 0, visibility: 0 };
   let next = 0;
   const nextLogin = { invited: 0, disabled: 0 };
   fx = {
+    nextDwarkaPersonFor: (pool) => privacyPools[pool][nextPrivacy[pool]++] ?? '',
     nextDwarkaPersonToArchive: (status) => toArchive[status][nextToArchive[status]++] ?? '',
     nextDwarkaLogin: (status) => logins[status][nextLogin[status]++] ?? '',
     dwarkaMemberId: member?.personId ?? '',

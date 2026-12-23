@@ -5,4 +5,4 @@ export { decodeCursor, encodeCursor } from './cursor.ts';
 // "Is this search a phone number or text?": the users list searches the same way.
 export { classifySearch, type Search } from './domain/search.ts';
 // Typo-tolerant name matching (ADR 0022), shared with the users list.
-export { nameMatches } from './repo.ts';
+export { contactSearchableBy, nameMatches } from './repo.ts';

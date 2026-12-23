@@ -8,3 +8,4 @@ export * from './problem.ts';
 export * from './members.ts';
 export * from './units.ts';
 export * from './users.ts';
+export * from './privacy.ts';

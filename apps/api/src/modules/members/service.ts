@@ -1,4 +1,5 @@
-import type { Db } from '@iwapp/db';
+import type { Db, DbOrTx } from '@iwapp/db';
+import { PRIVACY_NOTICE_VERSION, type SetVisibilityBody } from '@iwapp/shared';
 import type {
   CreateMemberBody,
   DuplicateQuery,
@@ -16,6 +17,7 @@ import { decodeCursor, encodeCursor } from './cursor.ts';
 import { normalizePhone } from './domain/phone.ts';
 import { classifySearch } from './domain/search.ts';
 import { leaderOnlyFieldsIn, resolveBirth, type BirthProblem } from './domain/profile.ts';
+import { hiddenFor, hiddenInputs, mask, type Viewer } from './domain/visibility.ts';
 import * as repo from './repo.ts';
 
 export interface Ctx {
@@ -59,12 +61,31 @@ function editableBy(ctx: Ctx, resource: PersonResource): MemberDetail['editable'
   return 'none';
 }
 
+/** Self first (a leader looking at themselves sees everything), then admin, then leader. */
+function viewerOf(ctx: Ctx, resource: PersonResource): Viewer {
+  if (resource.id === ctx.actor.personId) return 'self';
+  return ctx.actor.isAdmin ? 'admin' : 'leader';
+}
+
+async function privacyFor(db: Db, ctx: Ctx, resource: PersonResource) {
+  const [consent, visibility] = await Promise.all([
+    repo.consentOf(db, resource.id),
+    repo.visibilityOf(db, resource.id),
+  ]);
+  return {
+    consent,
+    visibility,
+    hidden: hiddenFor(viewerOf(ctx, resource), visibility, consent.status),
+  };
+}
+
 async function toDetail(
   db: Db,
   ctx: Ctx,
   row: NonNullable<Awaited<ReturnType<typeof repo.findPerson>>>,
   resource: PersonResource,
 ) {
+  const privacy = await privacyFor(db, ctx, resource);
   const detail: MemberDetail = {
     id: row.id,
     legalName: row.legalName,
@@ -84,9 +105,13 @@ async function toDetail(
     status: row.status,
     units: await repo.unitsOf(db, row.id),
     editable: editableBy(ctx, resource),
+    consent: privacy.consent,
+    visibility: privacy.visibility,
+    hidden: privacy.hidden,
     version: row.version,
   };
-  return detail;
+  // Masking happens here, in ONE place, so no route can forget it (ADR 0023).
+  return mask(detail, privacy.hidden);
 }
 
 const BIRTH_MESSAGES: Record<BirthProblem, string> = {
@@ -163,6 +188,12 @@ export async function updateMember(
   assertAllowed(ctx.actor, 'member.update', resource);
   // A member changes their own contact and personal fields; the rest needs a leader in scope.
   if (leaderOnlyFieldsIn(body).length > 0) assertAllowed(ctx.actor, 'member.updateAll', resource);
+  // Nobody changes a field they aren't allowed to see (ADR 0023).
+  const { hidden } = await privacyFor(db, ctx, resource);
+  const blind = hiddenInputs(body, hidden);
+  if (blind.length > 0) {
+    throw new AppError('forbidden', 'FIELD_HIDDEN', `The member has hidden: ${blind.join(', ')}.`);
+  }
 
   const changes = toPersonChanges(body, before);
   const diff = diffFields(before, changes);
@@ -371,4 +402,102 @@ export async function findDuplicates(
       canOpen: authorize(ctx.actor, 'member.read', { type: 'person', id: row.id, unitIds }),
     })),
   };
+}
+
+/** Uniqueness of the consent in force (the partial unique index) → 409, not 500. */
+function isUniqueViolation(error: unknown): boolean {
+  return (error as { cause?: { code?: string } }).cause?.code === '23505';
+}
+
+async function auditPrivacy(
+  db: DbOrTx,
+  ctx: Ctx,
+  personId: string,
+  action: string,
+  changes: Record<string, { old: unknown; new: unknown }>,
+) {
+  await recordAudit(db, {
+    actorId: ctx.actor.userId,
+    action,
+    entity: 'person',
+    entityId: personId,
+    changes,
+    requestId: ctx.requestId,
+  });
+}
+
+/**
+ * Records consent to the current privacy notice (spec §6, ADR 0023). The member themselves
+ * (`self`), or a leader in scope or an admin for consent given on paper or in person.
+ */
+export async function recordConsent(
+  db: Db,
+  ctx: Ctx,
+  id: string,
+  method: 'self' | 'paper' | 'leader',
+): Promise<MemberDetail> {
+  const { row, resource } = await loadPersonResource(db, id);
+  assertAllowed(ctx.actor, 'member.consent', resource);
+  const isSelf = id === ctx.actor.personId;
+  if (isSelf !== (method === 'self')) {
+    throw new AppError(
+      'invalid',
+      'CONSENT_METHOD',
+      isSelf ? 'Record your own consent as "self".' : 'Record it as "paper" or "leader".',
+    );
+  }
+  await db.transaction(async (tx) => {
+    try {
+      await repo.insertConsent(tx, {
+        personId: id,
+        noticeVersion: PRIVACY_NOTICE_VERSION,
+        method,
+        by: ctx.actor.userId,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new AppError('conflict', 'CONSENT_ALREADY_GIVEN', 'Consent is already recorded.');
+      }
+      throw error;
+    }
+    await auditPrivacy(tx, ctx, id, 'consent.give', {
+      consent: { old: null, new: { method, noticeVersion: PRIVACY_NOTICE_VERSION } },
+    });
+  });
+  return toDetail(db, ctx, row, resource);
+}
+
+/** Withdraws consent (journey 6): leaders stop seeing the optional fields at once. */
+export async function withdrawConsent(db: Db, ctx: Ctx, id: string): Promise<MemberDetail> {
+  const { row, resource } = await loadPersonResource(db, id);
+  assertAllowed(ctx.actor, 'member.consent', resource);
+  await db.transaction(async (tx) => {
+    if (!(await repo.withdrawConsent(tx, id, ctx.actor.userId))) {
+      throw new AppError('conflict', 'NO_ACTIVE_CONSENT', 'There is no consent to withdraw.');
+    }
+    await auditPrivacy(tx, ctx, id, 'consent.withdraw', {
+      consent: { old: 'given', new: 'withdrawn' },
+    });
+  });
+  return toDetail(db, ctx, row, resource);
+}
+
+/** Sets who may see each field group: the member's choice (or an admin's, on their behalf). */
+export async function setVisibility(
+  db: Db,
+  ctx: Ctx,
+  id: string,
+  body: SetVisibilityBody,
+): Promise<MemberDetail> {
+  const { row, resource } = await loadPersonResource(db, id);
+  assertAllowed(ctx.actor, 'member.visibility', resource);
+  const before = await repo.visibilityOf(db, id);
+  const diff = diffFields(before, body);
+  if (Object.keys(diff).length > 0) {
+    await db.transaction(async (tx) => {
+      await repo.upsertVisibility(tx, id, body, ctx.actor.userId);
+      await auditPrivacy(tx, ctx, id, 'visibility.set', diff);
+    });
+  }
+  return toDetail(db, ctx, row, resource);
 }

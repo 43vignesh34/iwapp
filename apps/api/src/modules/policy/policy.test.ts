@@ -58,6 +58,15 @@ describe('authorize', () => {
     expect(authorize(dwarkaLeader, 'member.archive', udupiPerson)).toBe(false);
   });
 
+  it('consent: self or leaders in scope; visibility: the member alone (ADR 0023)', () => {
+    expect(authorize(member, 'member.consent', memberProfile)).toBe(true);
+    expect(authorize(dwarkaLeader, 'member.consent', memberProfile)).toBe(true);
+    expect(authorize(dwarkaLeader, 'member.consent', udupiPerson)).toBe(false);
+    expect(authorize(member, 'member.visibility', memberProfile)).toBe(true);
+    expect(authorize(dwarkaLeader, 'member.visibility', memberProfile)).toBe(false);
+    expect(authorize(admin, 'member.visibility', udupiPerson)).toBe(true);
+  });
+
   it('lets everyone see the unit tree and its member names (ADR 0015)', () => {
     for (const actor of [member, dwarkaLeader, admin]) {
       expect(authorize(actor, 'unit.list')).toBe(true);
