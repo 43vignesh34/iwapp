@@ -1,4 +1,4 @@
-import { membership, orgUnit, person, type DbOrTx } from '@iwapp/db';
+import { appUser, membership, orgUnit, person, type DbOrTx } from '@iwapp/db';
 import { and, asc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 
 export interface ListFilter {
@@ -7,6 +7,8 @@ export interface ListFilter {
   q?: string;
   limit: number;
   after?: { legalName: string; id: string };
+  /** Archived members are left out unless this is true (ADR 0021). */
+  includeArchived?: boolean;
 }
 
 /** Escapes LIKE wildcards in user input, so "50%" searches for "50%", not "50 then anything". */
@@ -35,6 +37,7 @@ export async function listMembers(db: DbOrTx, filter: ListFilter) {
     .as('active_bv');
 
   const conditions = [
+    filter.includeArchived ? undefined : sql`${person.status} <> 'archived'`,
     filter.scopeUnitIds === null
       ? undefined
       : filter.scopeUnitIds.length === 0
@@ -152,4 +155,63 @@ export async function updatePersonIfVersion(
     .where(and(eq(person.id, id), eq(person.version, expectedVersion)))
     .returning();
   return row;
+}
+
+/** Adds a person (B2). Only name and locality are required (data minimisation, spec §6). */
+export async function insertPerson(
+  db: DbOrTx,
+  values: PersonChanges & { legalName: string; displayName: string; locality: string },
+  by: string,
+) {
+  const [row] = await db
+    .insert(person)
+    .values({ ...values, createdBy: by, updatedBy: by })
+    .returning();
+  if (!row) throw new Error('insert returned no row');
+  return row;
+}
+
+/**
+ * Does this person have a login that can sign in (invited or active)? Reads app_user, which the
+ * users module owns: reads across modules are fine, writes are not (ADR 0017 #7).
+ */
+export async function hasUsableLogin(db: DbOrTx, personId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: appUser.id })
+    .from(appUser)
+    .where(and(eq(appUser.personId, personId), sql`${appUser.status} <> 'disabled'`))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** Sets the person's status if they're still at the version the client read (archive, unarchive). */
+export async function setStatusIfVersion(
+  db: DbOrTx,
+  id: string,
+  expectedVersion: number,
+  status: 'active' | 'archived',
+  by: string,
+) {
+  const [row] = await db
+    .update(person)
+    .set({ status, updatedBy: by, updatedAt: sql`now()`, version: sql`${person.version} + 1` })
+    .where(and(eq(person.id, id), eq(person.version, expectedVersion)))
+    .returning();
+  return row;
+}
+
+/** Which of these units are active Bhakti Vrikshas (reads org_unit; hierarchy owns its writes). */
+export async function activeBvIdsAmong(db: DbOrTx, unitIds: string[]): Promise<string[]> {
+  if (unitIds.length === 0) return [];
+  const rows = await db
+    .select({ id: orgUnit.id })
+    .from(orgUnit)
+    .where(
+      and(
+        inArray(orgUnit.id, unitIds),
+        eq(orgUnit.kind, 'bhakti_vriksha'),
+        eq(orgUnit.active, true),
+      ),
+    );
+  return rows.map((r) => r.id);
 }

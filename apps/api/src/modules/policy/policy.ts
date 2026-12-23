@@ -27,6 +27,8 @@ export type Action =
   | 'member.read'
   | 'member.update'
   | 'member.updateAll'
+  | 'member.create'
+  | 'member.archive'
   | 'unit.list'
   | 'unit.members'
   | 'user.list'
@@ -58,6 +60,10 @@ const RULES: Partial<Record<Action, Rule>> = {
   // ...but only leaders in scope change every field: legal and initiated name, workplace, year
   // connected, notes (ADR 0020 #3). A member changes their own contact and personal fields.
   'member.updateAll': (actor, resource) => inScope(actor, resource),
+  // Leaders add people to a unit in their scope (spec §6 "Create a member"); the resource's
+  // unitIds is the unit they'll join. Archiving: leaders in scope, like editing (ADR 0021).
+  'member.create': (actor, resource) => inScope(actor, resource),
+  'member.archive': (actor, resource) => inScope(actor, resource),
   // Everyone signed in sees the whole tree, and the names of every unit's members (ADR 0015).
   // Safe for everyone only because those responses carry basic details: no contact or
   // personal fields. Anything more goes through member.read, which stays scoped.
@@ -89,6 +95,8 @@ export function capabilitiesFor(actor: PolicyActor): Capability[] {
   if (authorize(actor, 'unit.list')) caps.push('units.view');
   if (authorize(actor, 'user.list')) caps.push('users.manage');
   if (authorize(actor, 'user.grantAdmin')) caps.push('users.grantAdmin');
-  if (actor.isAdmin) caps.push('members.create', 'audit.view');
+  // Leaders add members too (into their units); admins anywhere (ADR 0021).
+  if (actor.isAdmin || isLeader(actor)) caps.push('members.create');
+  if (actor.isAdmin) caps.push('audit.view');
   return caps;
 }

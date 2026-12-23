@@ -64,6 +64,11 @@ export const MemberListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   /** Opaque: pass back the previous page's `nextCursor`. */
   cursor: z.string().max(500).optional(),
+  /** Archived members are left out unless this is `true` (ADR 0021). */
+  includeArchived: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
 });
 
 export const MemberListResponseSchema = z.object({
@@ -113,26 +118,39 @@ export type MemberDetail = z.infer<typeof MemberDetailSchema>;
  */
 const optionalText = (max: number) => z.string().trim().min(1).max(max).nullable();
 
-export const UpdateMemberBodySchema = z
-  .object({
-    legalName: z.string().trim().min(1).max(100),
-    displayName: z.string().trim().min(1).max(100),
-    locality: z.string().trim().min(1).max(100),
-    email: z
-      .email()
-      .transform((e) => e.toLowerCase())
-      .nullable(),
-    phone: z.string().trim().min(7).max(25).nullable(),
-    whatsapp: z.string().trim().min(7).max(25).nullable(),
-    initiatedName: optionalText(100),
-    gender: GenderSchema.nullable(),
-    dob: isoDate.nullable(),
-    birthYear: year.nullable(),
-    hometown: optionalText(100),
-    workplace: optionalText(100),
-    kcSinceYear: year.nullable(),
-    notes: optionalText(2000),
-  })
-  .partial()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Nothing to update' });
+/** Every profile field as the API accepts it. The create and update bodies are built from it. */
+const MemberFieldsSchema = z.object({
+  legalName: z.string().trim().min(1).max(100),
+  displayName: z.string().trim().min(1).max(100),
+  locality: z.string().trim().min(1).max(100),
+  email: z
+    .email()
+    .transform((e) => e.toLowerCase())
+    .nullable(),
+  phone: z.string().trim().min(7).max(25).nullable(),
+  whatsapp: z.string().trim().min(7).max(25).nullable(),
+  initiatedName: optionalText(100),
+  gender: GenderSchema.nullable(),
+  dob: isoDate.nullable(),
+  birthYear: year.nullable(),
+  hometown: optionalText(100),
+  workplace: optionalText(100),
+  kcSinceYear: year.nullable(),
+  notes: optionalText(2000),
+});
+
+export const UpdateMemberBodySchema = MemberFieldsSchema.partial().refine(
+  (body) => Object.keys(body).length > 0,
+  { message: 'Nothing to update' },
+);
 export type UpdateMemberBody = z.infer<typeof UpdateMemberBodySchema>;
+
+/**
+ * POST /api/v1/members: add a person (spec §6 "Create a member"; ADR 0021). Name and locality are
+ * required; everything else is optional, as in UpdateMemberBody. `unitId` is the Bhakti Vriksha
+ * they join. A leader who leads exactly one BV may leave it out: the new member joins that BV.
+ */
+export const CreateMemberBodySchema = MemberFieldsSchema.partial()
+  .required({ legalName: true, displayName: true, locality: true })
+  .extend({ unitId: z.uuid().optional() });
+export type CreateMemberBody = z.infer<typeof CreateMemberBodySchema>;

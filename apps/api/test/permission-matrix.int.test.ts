@@ -48,6 +48,9 @@ interface Fixtures {
   nextDwarkaPersonWithoutLogin: () => string;
   /** A fresh Dwarka login, a different one each call, so every persona starts from the same state. */
   nextDwarkaLogin: (status: 'invited' | 'disabled') => string;
+  /** A fresh Dwarka person (no login, leads nothing), one per call: to archive (active) or
+   *  unarchive (archived). Still at version 1. */
+  nextDwarkaPersonToArchive: (status: 'active' | 'archived') => string;
   /** The person's current version, for If-Match (it changes as rows succeed). */
   versionOf: (personId: string) => Promise<number>;
 }
@@ -137,6 +140,28 @@ export const MATRIX: MatrixRow[] = [
       admin: 200,
     },
   },
+  {
+    method: 'POST',
+    route: '/api/v1/members',
+    url: () => '/api/v1/members',
+    // Into Dwarka: in scope for Dwarka's leader and the Supervising Preacher (ADR 0021).
+    body: (fx) => ({
+      legalName: 'Matrix New',
+      displayName: 'New',
+      locality: 'Hoodi',
+      unitId: fx.dwarkaUnitId,
+    }),
+    expect: { ...ALL_SIGNED_IN(201), member: 403, leaderOutOfScope: 403 },
+  },
+  ...(['archive', 'unarchive'] as const).map((action): MatrixRow => ({
+    method: 'POST',
+    route: `/api/v1/members/{id}/${action}`,
+    url: (fx) =>
+      `/api/v1/members/${fx.nextDwarkaPersonToArchive(action === 'archive' ? 'active' : 'archived')}/${action}`,
+    headers: () => Promise.resolve({ 'if-match': '"1"' }),
+    // Leaders in scope, like editing every field (ADR 0021).
+    expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
+  })),
   {
     method: 'GET',
     route: '/api/v1/members/{id}',
@@ -245,9 +270,35 @@ beforeAll(async () => {
       .returning({ id: appUser.id });
     logins[status] = rows.map((r) => r.id);
   }
+  // Dwarka people to archive (active) and to unarchive (archived), one per persona each.
+  const toArchive = { active: [] as string[], archived: [] as string[] };
+  for (const status of ['active', 'archived'] as const) {
+    const people = await ctx.database.db
+      .insert(person)
+      .values(
+        PERSONAS.map((p) => ({
+          legalName: `Archive ${status} ${p}`,
+          displayName: p,
+          locality: 'Whitefield',
+          status,
+        })),
+      )
+      .returning({ id: person.id });
+    await ctx.database.db.insert(membership).values(
+      people.map((s) => ({
+        personId: s.id,
+        unitId: dwarka.id,
+        unitKind: 'bhakti_vriksha' as const,
+        role: 'member' as const,
+      })),
+    );
+    toArchive[status] = people.map((r) => r.id);
+  }
+  const nextToArchive = { active: 0, archived: 0 };
   let next = 0;
   const nextLogin = { invited: 0, disabled: 0 };
   fx = {
+    nextDwarkaPersonToArchive: (status) => toArchive[status][nextToArchive[status]++] ?? '',
     nextDwarkaLogin: (status) => logins[status][nextLogin[status]++] ?? '',
     dwarkaMemberId: member?.personId ?? '',
     dwarkaUnitId: dwarka.id,

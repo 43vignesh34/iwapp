@@ -1,4 +1,4 @@
-import { appUser, auditLog, person } from '@iwapp/db';
+import { appUser, auditLog, orgUnit, person } from '@iwapp/db';
 import { TEST_USERS } from '@iwapp/seed';
 import type { MemberDetail, MemberListResponse } from '@iwapp/shared';
 import { and, eq } from 'drizzle-orm';
@@ -274,5 +274,132 @@ describe('Full profile fields (M1 B1, ADR 0020)', () => {
       .from(auditLog)
       .where(and(eq(auditLog.entityId, memberId), eq(auditLog.action, 'member.update')));
     expect(rows.at(-1)?.changes).toEqual({ hometown: { old: 'Udupi', new: 'Mysuru' } });
+  });
+});
+
+describe('Adding and archiving members (M1 B2, ADR 0021)', () => {
+  const unitId = async (name: string) => {
+    const [row] = await ctx.database.db.select().from(orgUnit).where(eq(orgUnit.name, name));
+    if (!row) throw new Error(`fixture missing: ${name}`);
+    return row.id;
+  };
+  const create = (who: string, body: object, key?: string) => {
+    const s = withSession(jars[who] ?? {});
+    return ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/members',
+      payload: body,
+      cookies: s.cookies,
+      headers: { ...s.headers, ...(key ? { 'idempotency-key': key } : {}) },
+    });
+  };
+  const act = (who: string, id: string, action: 'archive' | 'unarchive', version: number) => {
+    const s = withSession(jars[who] ?? {});
+    return ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/members/${id}/${action}`,
+      cookies: s.cookies,
+      headers: { ...s.headers, 'if-match': `"${String(version)}"` },
+    });
+  };
+  const basics = (name: string) => ({ legalName: name, displayName: name, locality: 'Hoodi' });
+
+  it('a BV leader adds someone without naming a unit: they join the leader’s BV', async () => {
+    const res = await create('bvLeader', { ...basics('Newcomer One'), phone: '98450 22222' });
+    expect(res.statusCode, res.body).toBe(201);
+    const created = res.json<MemberDetail>();
+    expect(created).toMatchObject({ phoneE164: '+919845022222', editable: 'all', version: 1 });
+    expect(created.units).toEqual([
+      expect.objectContaining({ name: 'Dwarka Bhakti Vriksha', role: 'member' }),
+    ]);
+    const audits = await ctx.database.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.entityId, created.id), eq(auditLog.action, 'member.create')));
+    expect(audits).toHaveLength(1);
+  });
+
+  it('a leader over several BVs must pick one; it must be a BV in their scope', async () => {
+    expect((await create('preacher', basics('No Unit'))).json()).toMatchObject({
+      status: 400,
+      code: 'UNIT_REQUIRED',
+    });
+    const dwarka = await unitId('Dwarka Bhakti Vriksha');
+    expect((await create('preacher', { ...basics('Picked'), unitId: dwarka })).statusCode).toBe(
+      201,
+    );
+    expect(
+      (await create('otherLeader', { ...basics('Not Mine'), unitId: dwarka })).statusCode,
+    ).toBe(403);
+    const sector = await unitId('Sector 1.1');
+    expect(
+      (await create('admin', { ...basics('In Sector'), unitId: sector })).json(),
+    ).toMatchObject({ status: 400, code: 'UNIT_NOT_A_BV' });
+  });
+
+  it('an admin may add someone to no unit; a member may not add anyone', async () => {
+    const res = await create('admin', basics('Unattached'));
+    expect(res.statusCode).toBe(201);
+    expect(res.json<MemberDetail>().units).toEqual([]);
+    expect((await create('member', basics('Nope'))).statusCode).toBe(403);
+  });
+
+  it('a retried add with the same Idempotency-Key creates one person', async () => {
+    const key = crypto.randomUUID();
+    const a = await create('bvLeader', basics('Retry Person'), key);
+    const b = await create('bvLeader', basics('Retry Person'), key);
+    expect(b.headers['idempotent-replayed']).toBe('true');
+    expect(b.json<MemberDetail>().id).toBe(a.json<MemberDetail>().id);
+    const rows = await ctx.database.db
+      .select()
+      .from(person)
+      .where(eq(person.legalName, 'Retry Person'));
+    expect(rows).toHaveLength(1);
+  });
+
+  it('archiving hides someone from lists; unarchiving brings them back', async () => {
+    const created = (await create('bvLeader', basics('Moving Away'))).json<MemberDetail>();
+    const archived = await act('bvLeader', created.id, 'archive', 1);
+    expect(archived.json()).toMatchObject({ status: 'archived', version: 2 });
+
+    const names = async (query: string) =>
+      (await get('bvLeader', `/api/v1/members?limit=100${query}`))
+        .json<MemberListResponse>()
+        .items.map((m) => m.displayName);
+    expect(await names('')).not.toContain('Moving Away');
+    expect(await names('&includeArchived=true')).toContain('Moving Away');
+    const dwarka = await unitId('Dwarka Bhakti Vriksha');
+    const unitList = await get('bvLeader', `/api/v1/units/${dwarka}/members?limit=100`);
+    expect(unitList.body).not.toContain('Moving Away');
+
+    expect((await act('bvLeader', created.id, 'unarchive', 2)).json()).toMatchObject({
+      status: 'active',
+    });
+    expect(await names('')).toContain('Moving Away');
+  });
+
+  it('refuses to archive someone who leads, or who can still sign in (409)', async () => {
+    const leaderPerson = (await get('bvLeader', '/api/v1/me')).json<{ person: { id: string } }>()
+      .person.id;
+    const leaderRow = (await get('admin', `/api/v1/members/${leaderPerson}`)).json<MemberDetail>();
+    expect((await act('admin', leaderPerson, 'archive', leaderRow.version)).json()).toMatchObject({
+      status: 409,
+      code: 'MEMBER_LEADS',
+    });
+    const memberRow = (await get('admin', `/api/v1/members/${memberId}`)).json<MemberDetail>();
+    expect((await act('admin', memberId, 'archive', memberRow.version)).json()).toMatchObject({
+      status: 409,
+      code: 'MEMBER_HAS_LOGIN',
+    });
+  });
+
+  it('a stale version is refused (412), and so is archiving twice (409)', async () => {
+    const created = (await create('bvLeader', basics('Twice'))).json<MemberDetail>();
+    expect((await act('bvLeader', created.id, 'archive', 9)).statusCode).toBe(412);
+    expect((await act('bvLeader', created.id, 'archive', 1)).statusCode).toBe(200);
+    expect((await act('bvLeader', created.id, 'archive', 2)).json()).toMatchObject({
+      status: 409,
+      code: 'MEMBER_ALREADY_ARCHIVED',
+    });
   });
 });

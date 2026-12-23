@@ -1,4 +1,4 @@
-import type { DbOrTx } from '@iwapp/db';
+import { membership, type DbOrTx } from '@iwapp/db';
 import { sql } from 'drizzle-orm';
 
 /**
@@ -88,6 +88,7 @@ export async function listUnits(db: DbOrTx, onlyUnitId?: string): Promise<UnitRo
       SELECT b.root_id, COUNT(DISTINCT m.person_id)::int AS member_count
       FROM below b
       JOIN membership m ON m.unit_id = b.id AND m.end_date IS NULL AND m.role = 'member'
+      JOIN person mp ON mp.id = m.person_id AND mp.status <> 'archived' -- archived: not counted
       GROUP BY b.root_id
     )
     SELECT u.id, u.kind, u.name, u.parent_id,
@@ -154,6 +155,7 @@ export async function listUnitMembers(
       WHERE m.unit_id = ${unitId}::uuid
         AND m.end_date IS NULL
         AND m.role IN ('member', 'leader', 'co_leader')
+        AND p.status <> 'archived' -- archived people leave every list (ADR 0021)
       ORDER BY p.id, rank
     ) AS rows
     WHERE true ${afterClause}
@@ -174,4 +176,50 @@ export async function activeUnitIdsOf(db: DbOrTx, personId: string): Promise<str
     SELECT unit_id FROM membership WHERE person_id = ${personId} AND end_date IS NULL
   `);
   return result.rows.map((r) => r.unit_id);
+}
+
+/** One unit's kind and whether it is active, or undefined. */
+export async function findUnit(db: DbOrTx, unitId: string) {
+  const result = await db.execute<{
+    id: string;
+    kind: 'circle' | 'sector' | 'bhakti_vriksha';
+    active: boolean;
+  }>(sql`SELECT id, kind, active FROM org_unit WHERE id = ${unitId}::uuid`);
+  return result.rows[0];
+}
+
+/**
+ * Adds a person to a unit as a plain member (B2: a new member joins a Bhakti Vriksha). The
+ * hierarchy module owns membership writes; other modules call this through index.ts.
+ */
+export async function addUnitMember(
+  db: DbOrTx,
+  values: {
+    personId: string;
+    unitId: string;
+    unitKind: 'circle' | 'sector' | 'bhakti_vriksha';
+    by: string;
+  },
+) {
+  await db.insert(membership).values({
+    personId: values.personId,
+    unitId: values.unitId,
+    unitKind: values.unitKind,
+    role: 'member',
+    createdBy: values.by,
+    updatedBy: values.by,
+  });
+}
+
+/** Does this person lead or co-lead any unit, or hold a leadership post, right now? */
+export async function leadsAnything(db: DbOrTx, personId: string): Promise<boolean> {
+  const result = await db.execute<{ leads: boolean }>(sql`
+    SELECT EXISTS (
+      SELECT 1 FROM membership
+      WHERE person_id = ${personId}::uuid AND end_date IS NULL AND role IN ('leader', 'co_leader')
+    ) OR EXISTS (
+      SELECT 1 FROM leadership_post WHERE person_id = ${personId}::uuid AND end_date IS NULL
+    ) AS leads
+  `);
+  return result.rows[0]?.leads === true;
 }

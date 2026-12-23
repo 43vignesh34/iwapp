@@ -24,3 +24,4 @@ Each ADR records one decision: the context, what we decided and what follows fro
 | [0018](0018-disable-user.md)                  | Disabling a login: leaders in scope, never yourself, admins for admins | Accepted |
 | [0019](0019-idempotency-key.md)               | Idempotency-Key: optional, per user, stored in Postgres for 24 hours   | Accepted |
 | [0020](0020-member-profile-fields.md)         | Full member profile fields, and who may change which                   | Accepted |
+| [0021](0021-create-and-archive-members.md)    | Adding and archiving members                                           | Accepted |
