@@ -57,6 +57,13 @@
       "when": 1798038858493,
       "tag": "0007_person_profile_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798041136071,
+      "tag": "0008_person_trigram_search",
+      "breakpoints": true
     }
   ]
 }

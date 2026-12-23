@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   date,
+  index,
   pgEnum,
   pgTable,
   smallint,
@@ -70,5 +71,9 @@ export const person = pgTable(
       sql`${t.dob} is null or ${t.birthYear} = extract(year from ${t.dob})`,
     ),
     check('person_not_own_guardian', sql`${t.guardianPersonId} <> ${t.id}`),
+    // Typo-tolerant name search and the duplicate check (pg_trgm, M1 B3, ADR 0022). GIN trigram
+    // indexes also speed up ILIKE '%…%'.
+    index('person_legal_name_trgm_idx').using('gin', t.legalName.op('gin_trgm_ops')),
+    index('person_display_name_trgm_idx').using('gin', t.displayName.op('gin_trgm_ops')),
   ],
 );

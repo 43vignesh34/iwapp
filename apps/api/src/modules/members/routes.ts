@@ -1,5 +1,7 @@
 import {
   CreateMemberBodySchema,
+  DuplicateQuerySchema,
+  DuplicatesResponseSchema,
   MemberDetailSchema,
   MemberListQuerySchema,
   MemberListResponseSchema,
@@ -12,6 +14,7 @@ import { etagOf, expectedVersion } from '../../if-match.ts';
 import {
   archiveMember,
   createMember,
+  findDuplicates,
   getMember,
   listMembers,
   unarchiveMember,
@@ -38,6 +41,19 @@ export const membersRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
       },
     },
     async (request) => listMembers(app.db, ctxOf(request), request.query),
+  );
+
+  // Before "/members/:id" for readers; Fastify matches the static path first anyway.
+  app.get(
+    '/members/duplicates',
+    {
+      schema: {
+        tags: ['members'],
+        querystring: DuplicateQuerySchema,
+        response: { 200: DuplicatesResponseSchema },
+      },
+    },
+    async (request) => findDuplicates(app.db, ctxOf(request), request.query),
   );
 
   app.get(

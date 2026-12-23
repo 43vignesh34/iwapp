@@ -6,7 +6,7 @@ import { revokeAllForUser, type Actor } from '../auth/index.ts';
 import { activeUnitIdsOf } from '../hierarchy/index.ts';
 import { decodeCursor, encodeCursor } from '../members/index.ts';
 import { assertAllowed, type PersonResource } from '../policy/index.ts';
-import { classifySearch } from './domain/search.ts';
+import { classifySearch } from '../members/index.ts';
 import * as repo from './repo.ts';
 
 interface Ctx {
