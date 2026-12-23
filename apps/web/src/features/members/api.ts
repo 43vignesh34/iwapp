@@ -1,4 +1,5 @@
 import {
+  DuplicatesResponseSchema,
   MemberDetailSchema,
   MemberListResponseSchema,
   type CreateMemberBody,
@@ -82,4 +83,12 @@ export async function setArchived(
   queryClient.setQueryData(memberKeys.detail(member.id), updated);
   await queryClient.invalidateQueries({ queryKey: [...memberKeys.all, 'list'] });
   return updated;
+}
+
+/** Likely duplicates of someone about to be added (ADR 0022). Basic details only. */
+export function findDuplicates(probe: { legalName: string; phone?: string; email?: string }) {
+  const params = new URLSearchParams({ legalName: probe.legalName });
+  if (probe.phone) params.set('phone', probe.phone);
+  if (probe.email) params.set('email', probe.email);
+  return api(`/members/duplicates?${params.toString()}`, { schema: DuplicatesResponseSchema });
 }

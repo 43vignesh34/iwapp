@@ -158,11 +158,15 @@ test('a BV leader adds a member to their BV, archives them and brings them back 
   await expectAccessible(page);
 
   const name = `E2E Newcomer ${testInfo.project.name}`;
-  await page.getByLabel('Legal name').fill(name);
+  // The legal name of someone already seeded, so the duplicate check (ADR 0022) always warns.
+  await page.getByLabel('Legal name').fill('Test BV Leader');
   await page.getByLabel(/^Display name/).fill(name);
   await page.getByLabel('Locality').fill('Hoodi');
   // No BV picked: a BV leader's new member joins their own BV.
   await page.getByRole('button', { name: 'Add member' }).click();
+  await expect(page.getByRole('status')).toContainText('may already be here');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Add anyway' }).click();
   await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
   await expect(page.getByText('Dwarka Bhakti Vriksha')).toBeVisible();
 

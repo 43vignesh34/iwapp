@@ -48,7 +48,7 @@ export function MembersPage() {
         )}
       </Group>
       <TextInput
-        label="Search by name"
+        label="Search by name, phone or email"
         placeholder="e.g. Radhika"
         value={search}
         onChange={(e) => {
