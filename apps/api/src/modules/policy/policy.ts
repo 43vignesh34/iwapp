@@ -31,6 +31,7 @@ export type Action =
   | 'member.archive'
   | 'member.consent'
   | 'member.visibility'
+  | 'audit.list'
   | 'unit.list'
   | 'unit.members'
   | 'user.list'
@@ -71,6 +72,7 @@ const RULES: Partial<Record<Action, Rule>> = {
   // member's choice alone (admins may set it on their behalf: admins pass every rule).
   'member.consent': (actor, resource) => isSelf(actor, resource) || inScope(actor, resource),
   'member.visibility': (actor, resource) => isSelf(actor, resource),
+  // 'audit.list': no rule, so admins only (spec §6: the audit log is readable only by admins).
   // Everyone signed in sees the whole tree, and the names of every unit's members (ADR 0015).
   // Safe for everyone only because those responses carry basic details: no contact or
   // personal fields. Anything more goes through member.read, which stays scoped.
@@ -104,6 +106,6 @@ export function capabilitiesFor(actor: PolicyActor): Capability[] {
   if (authorize(actor, 'user.grantAdmin')) caps.push('users.grantAdmin');
   // Leaders add members too (into their units); admins anywhere (ADR 0021).
   if (actor.isAdmin || isLeader(actor)) caps.push('members.create');
-  if (actor.isAdmin) caps.push('audit.view');
+  if (authorize(actor, 'audit.list')) caps.push('audit.view');
   return caps;
 }

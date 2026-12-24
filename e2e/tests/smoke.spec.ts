@@ -214,3 +214,13 @@ test('journey 6: a member withdraws consent and their leader stops seeing their 
   await expect(page.getByRole('heading', { name: 'Member' })).toBeVisible();
   await expect(page.getByText('Hidden by the member').first()).toBeVisible();
 });
+
+test('an admin reads the audit log: who changed what (M1 B5)', async ({ page }) => {
+  await signInAs(page, 'Admin');
+  await openMenu(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Audit' }).click();
+  await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
+  // Earlier journeys in this run changed profiles, so the log isn't empty.
+  await expect(page.getByRole('row').nth(1)).toBeVisible();
+  await expectAccessible(page);
+});

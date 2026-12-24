@@ -17,6 +17,7 @@ import {
   testIdpRoutes,
   type GoogleVerifier,
 } from './modules/auth/index.ts';
+import { auditRoutes } from './modules/audit/index.ts';
 import { healthRoutes } from './modules/health/index.ts';
 import { hierarchyRoutes } from './modules/hierarchy/index.ts';
 import { membersRoutes } from './modules/members/index.ts';
@@ -105,6 +106,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}) {
   await app.register(usersRoutes, { prefix: API_BASE_PATH });
   await app.register(membersRoutes, { prefix: API_BASE_PATH });
   await app.register(hierarchyRoutes, { prefix: API_BASE_PATH });
+  await app.register(auditRoutes, { prefix: API_BASE_PATH });
   const verifyGoogleToken =
     overrides.verifyGoogleToken ??
     (env.GOOGLE_CLIENT_ID ? createGoogleVerifier(env.GOOGLE_CLIENT_ID) : undefined);

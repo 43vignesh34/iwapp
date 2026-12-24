@@ -233,6 +233,20 @@ export const MATRIX: MatrixRow[] = [
   },
   {
     method: 'GET',
+    route: '/api/v1/audit',
+    url: () => '/api/v1/audit',
+    // Readable only by admins (spec §6), post holders included in the refusal.
+    expect: {
+      anonymous: 401,
+      member: 403,
+      leaderInScope: 403,
+      leaderOutOfScope: 403,
+      postHolder: 403,
+      admin: 200,
+    },
+  },
+  {
+    method: 'GET',
     route: '/api/v1/units',
     url: () => '/api/v1/units',
     // Everyone signed in sees the whole tree (ADR 0015).
