@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@fontsource/noto-serif": "^5.3.1",
+    "@grafana/faro-web-sdk": "2.16.0",
+    "@grafana/faro-web-tracing": "2.16.0",
     "@iwapp/shared": "workspace:*",
     "@mantine/core": "^9.8.0",
     "@mantine/hooks": "^9.8.0",

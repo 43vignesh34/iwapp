@@ -205,6 +205,11 @@ Skip this to start with. Without it, staging logs still go to Cloud Logging, thr
      --member="serviceAccount:$RUNTIME_SA" --role=roles/secretmanager.secretAccessor
    gh variable set GRAFANA_OTLP_ENDPOINT --env staging --body "<otlp endpoint>"
    ```
+3. **Browser telemetry (Faro, M1 B6).** In the same stack, open **Frontend Observability** → **Create new app**. Name it `iwapp-web`, add the staging web address as an allowed origin, and copy the **collector URL** (it looks like `https://faro-collector-prod-<region>.grafana.net/collect/<key>`). It isn't a secret: the browser sends to it. Then:
+   ```sh
+   gh variable set FARO_URL --env staging --body "<collector url>"
+   ```
+   The next deploy builds the web app with it. Without the variable, Faro is left out of the build entirely. The CSP in `apps/web/public/_headers` already allows `*.grafana.net`.
 
 ## 10. First deploy
 
