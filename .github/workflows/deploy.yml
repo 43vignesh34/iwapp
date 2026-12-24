@@ -95,6 +95,10 @@ jobs:
       - name: Build the web app
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          # Browser telemetry (M1 B6). Unset FARO_URL = Faro left out of the build.
+          VITE_FARO_URL: ${{ vars.FARO_URL }}
+          VITE_FARO_ENV: staging
+          VITE_APP_VERSION: ${{ github.sha }}
         run: pnpm exec turbo run build --filter=@iwapp/web --output-logs=errors-only
 
       - name: Deploy the web app and its /api proxy to Cloudflare Pages
