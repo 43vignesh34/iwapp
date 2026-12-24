@@ -10,6 +10,7 @@ import {
 import { meQuery } from './features/auth/api';
 import { SignInPage } from './features/auth/SignInPage';
 import { useCallback } from 'react';
+import { AuditPage } from './features/audit/AuditPage';
 import { AddMemberForm } from './features/members/AddMemberForm';
 import { PrivacyNoticePage } from './features/members/PrivacyNoticePage';
 import { MemberPage, MembersPage, ProfilePage } from './features/members/pages';
@@ -176,6 +177,23 @@ const userRoute = createRoute({
   },
 });
 
+const auditRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/admin/audit',
+  // ?entityId=… narrows it to one member's history (the profile's "History" link).
+  validateSearch: (search: Record<string, unknown>): { entityId?: string } =>
+    typeof search.entityId === 'string' && search.entityId !== ''
+      ? { entityId: search.entityId }
+      : {},
+  beforeLoad: ({ context }) => {
+    if (!context.me.capabilities.includes('audit.view')) throw redirect({ to: '/profile' });
+  },
+  component: function AuditRouteComponent() {
+    const { entityId } = auditRoute.useSearch();
+    return <AuditPage entityId={entityId} />;
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   signInRoute,
   appRoute.addChildren([
@@ -190,6 +208,7 @@ const routeTree = rootRoute.addChildren([
     usersRoute,
     addUserRoute,
     userRoute,
+    auditRoute,
   ]),
 ]);
 

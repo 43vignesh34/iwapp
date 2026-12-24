@@ -83,7 +83,7 @@ Status legend:
 | Field visibility: `person_visibility` + masking | ✅ | **API built (B4a):** levels per group, masking in one place, no blind edits, phone/email search respects it; matrix rows; ADR 0023. **Web:** "who can see my details", "Hidden by the member", hidden fields not offered for editing |
 | Minors: guardian link and guardian consent; contact fields admin-only | ✅ | **API built (B4b):** possibly-under-18 rule, contact admin-only, adult guardian link, guardian's consent only; seed minors; ADR 0024. **Web:** Minor badge, guardian shown or flagged, guardian picker |
 | Audit log write path | ✅ | `modules/audit`, append-only (migration 0001) |
-| Audit log view: `GET /audit`, Admin → Audit screen | ⬜ | §7 resources and screens |
+| Audit log view: `GET /audit`, Admin → Audit screen | ✅ | B5: `GET /audit` (admins only, newest first, keyset cursor, `?entityId`), Admin → Audit screen with readable changes, "Change history" link on profiles for admins; matrix row; E2E |
 | Faro (browser telemetry) | ⏸→⬜ | Moved here by ADR 0006 |
 
 ### M2 Structure
@@ -166,7 +166,7 @@ Status legend:
 | **B2** | Create and archive member (+ leader auto-add) (`specs/features/add-archive-member.md`, ADR 0021). **Progress:** ✅ done (B2 PR 1 API, PR 2 web) | M1 | B1, A4 |
 | **B3** | `pg_trgm` search + duplicate check (`specs/features/search-duplicates.md`, ADR 0022). **Progress:** ✅ done (B3 PR 1 API, PR 2 web); journey 4's link-as-spouse waits for Family (M2) | M1 | B1 |
 | **B4** | Consent + visibility + masking + minors (ADR 0023). **Progress:** ✅ done (B4a, B4b API; B4 web); privacy notice wording waits for Q5 | M1, journey 6 | B1 |
-| **B5** | Audit view (`GET /audit`, screen) | M1 | — |
+| **B5** | Audit view (`GET /audit`, screen). **Progress:** ✅ done (B5 PR) | M1 | — |
 | **B6** | Faro in the web app | M1 (ADR 0006) | — |
 | — | **M1 complete** | | |
 | **C1** | Hierarchy API: units tree, create with leader, handover, rename, move, archive (journeys 1, 7). **Progress:** read-only `GET /units` and `/units/{id}/members` built early (PR #10, ADR 0015); the leader rule it relies on is on `main` (PR #3) | M2 | A0 |

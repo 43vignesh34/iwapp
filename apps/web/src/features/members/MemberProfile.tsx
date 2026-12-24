@@ -14,6 +14,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ArchiveActions } from './ArchiveActions';
+import { useMe } from '../auth/api';
 import { MemberEditForm } from './MemberEditForm';
 import { PrivacyPanel } from './PrivacyPanel';
 
@@ -176,6 +177,7 @@ export function MemberProfile({ member }: { member: MemberDetail }) {
         )}
       </Card>
       {!editing && <PrivacyPanel member={member} />}
+      {!editing && <HistoryLink memberId={member.id} />}
       {!editing && <ArchiveActions member={member} />}
       <Card withBorder>
         <Title order={3} size="h5" mb="xs">
@@ -192,5 +194,18 @@ export function MemberProfile({ member }: { member: MemberDetail }) {
         </Stack>
       </Card>
     </Stack>
+  );
+}
+
+/** Admins see a member's change history (B5). */
+function HistoryLink({ memberId }: { memberId: string }) {
+  const { data: me } = useMe();
+  if (!me?.capabilities.includes('audit.view')) return null;
+  return (
+    <Anchor
+      renderRoot={(props) => <Link to="/admin/audit" search={{ entityId: memberId }} {...props} />}
+    >
+      Change history
+    </Anchor>
   );
 }

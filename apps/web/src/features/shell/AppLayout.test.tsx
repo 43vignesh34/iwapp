@@ -28,7 +28,7 @@ describe('the app shell', () => {
     expect(await screen.findByRole('heading', { name: 'Asha' })).toBeInTheDocument();
   });
 
-  it('an admin gets Members and Users too', async () => {
+  it('an admin gets Members, Users and Audit too', async () => {
     server.use(
       handlers.me(
         meAs(
@@ -51,7 +51,7 @@ describe('the app shell', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['My profile', 'Members', 'Units', 'Users']);
+    ).toEqual(['My profile', 'Members', 'Units', 'Users', 'Audit']);
   });
 
   it('shows the ISKCON Whitefield banner and footer, with names from brand.ts', async () => {
