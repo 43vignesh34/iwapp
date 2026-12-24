@@ -1,4 +1,9 @@
 {
   "extends": "@iwapp/config/tsconfig/node.json",
+  "compilerOptions": {
+    // Playwright runs some callbacks inside the browser (page.waitForFunction), which use
+    // `document`; the DOM types let TypeScript check them.
+    "lib": ["ES2024", "DOM"]
+  },
   "include": ["tests", "scripts", "playwright.config.ts"]
 }
