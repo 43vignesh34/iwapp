@@ -68,6 +68,7 @@ Every rule here was stated by the developer, or comes from the source named besi
 - A unit's leader can be added or removed by an admin, the Program Director, the Supervising Preacher, **another leader of that unit**, or a leader of the sector or circle above it.
 - They can choose **any member** who meets the rules under "Create", from any BV.
 - If that person is in another BV, they leave it automatically, and that BV's leaders can't stop it: "you cannot stop a guy from getting promoted". This is a deliberate exception to the rule that both BVs approve a move (`member-requests.md`).
+- Every leader of the BV they leave gets a notice. It works like the notice for moves: on the Requests page, until each leader marks it as read.
 - There is no age limit for leading.
 - If a leader steps down and others remain, no replacement is needed. The only leader can't step down without one.
 - A leader's login can be disabled if the unit has another leader. The **only** leader's login can't be disabled until another leader is appointed.
@@ -101,7 +102,8 @@ Every rule here was stated by the developer, or comes from the source named besi
 4. **Leader rule:** `org_unit_requires_leader` fails at commit. The API must turn that into a clear error (ADR 0016).
 5. **Seed data:** sector and circle leaders are picked from BV members, so the same person may lead a BV and a sector. That's allowed. But generated leaders have **no login**, which breaks the login rule, so the seed must change.
 6. **Choosing any member:** leaders can only search people in their own scope today. Choosing a new leader needs a wider search that shows basic details only, like the duplicate check (ADR 0022).
-7. **16 rounds:** the app doesn't record chanting yet. Progress indicators are D2 (M3), after C1.
+7. **The notice:** the Requests page comes with C6 and C7, after C1, so the notice can't be shown until then.
+8. **16 rounds:** the app doesn't record chanting yet. Progress indicators are D2 (M3), after C1.
 
 ## OPEN (waiting on the developer's guide)
 
@@ -167,5 +169,6 @@ Layer: **U** = unit, **I** = integration (real Postgres), **M** = permission mat
 | H38 | A BV leader adds and removes leaders of their own BV; then tries it in a different BV | Allowed; then 403 | I, M |
 | H40 | A sector leader and a circle leader add and remove leaders of their own unit and of a BV under it; then of a unit outside it | Allowed; then 403 | I, M |
 | H41 | A Dwarka leader makes a Puri member a leader of Dwarka | Allowed without Puri's approval; they leave Puri; history shows both | I, E |
+| H42 | After H41, Puri's leaders open the Requests page | Each sees the notice until they mark it as read themselves | I, E |
 | H39 | The Program Director or Supervising Preacher grants Admin, disables an admin's login, reads the audit log or exports | 403 | M |
 | H37 | Unarchive a BV | Active again. Details wait on guide questions 2, 4 and 5 | I, E |
