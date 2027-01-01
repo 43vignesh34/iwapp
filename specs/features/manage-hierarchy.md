@@ -7,7 +7,9 @@
 
 ## Goal
 
-Admins create, rename, move, archive and hand over circles, sectors and Bhakti Vrikshas (BVs) in the app. The Program Director and the Supervising Preacher can do the same, so that the work doesn't all fall on the admins. Other leaders can't, except that a BV's leaders can remove one of that BV's leaders.
+Admins create, rename, move, archive and hand over circles, sectors and Bhakti Vrikshas (BVs) in the app. The Program Director and the Supervising Preacher can do the same, so that the work doesn't all fall on the admins. Other leaders can't, except that a BV's leaders can add and remove leaders of their own BV.
+
+The two posts get only this, approving moves, and approving account requests (`member-requests.md`). They still can't make anyone an admin, disable an admin's login, read the audit log or export data.
 
 ## Rules
 
@@ -63,7 +65,7 @@ Every rule here was stated by the developer, or comes from the source named besi
 
 - A unit must always have **at least one** leader.
 - Another leader can be added to a unit at any time.
-- A BV's leader can be removed by an admin, the Program Director, the Supervising Preacher or **another leader of that BV**.
+- A BV's leader can be added or removed by an admin, the Program Director, the Supervising Preacher or **another leader of that BV**.
 - There is no age limit for leading.
 - If a leader steps down and others remain, no replacement is needed. The only leader can't step down without one.
 - A leader's login can be disabled if the unit has another leader. The **only** leader's login can't be disabled until another leader is appointed.
@@ -159,5 +161,6 @@ Layer: **U** = unit, **I** = integration (real Postgres), **M** = permission mat
 | H34 | A former leader's login is enabled again | They aren't a leader until an admin appoints them | I |
 | H35 | Archive a sector with active BVs | The sector and its BVs are archived together, or nothing is | I, E |
 | H36 | Archive the last BV in a sector | Admin is asked about the sector; "no" leaves it active with its leaders | I, E |
-| H38 | A BV leader removes another leader of the same BV; then tries it in a different BV | Allowed; then 403 | I, M |
+| H38 | A BV leader adds and removes leaders of their own BV; then tries it in a different BV | Allowed; then 403 | I, M |
+| H39 | The Program Director or Supervising Preacher grants Admin, disables an admin's login, reads the audit log or exports | 403 | M |
 | H37 | Unarchive a BV | Active again. Details wait on guide questions 2, 4 and 5 | I, E |

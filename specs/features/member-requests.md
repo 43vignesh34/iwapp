@@ -14,9 +14,12 @@ Members start their own requests. Leaders handle most approvals, and admins step
 
 A unit can now have several leaders and there are no co-leaders (`manage-hierarchy.md`). Where the rules below disagree with this list, this list wins. ADR 0025 and the master spec need the same changes.
 
-- **Approving a member's move:** one leader's approval is enough, even if the BV has several leaders. The request is accepted as soon as one approves.
+- **Approving a member's move:** one leader from **each** BV must approve. If a BV has several leaders, the first one to answer decides for that BV:
+  - If they approve, that BV has approved.
+  - If they decline, the whole request is rejected, and the other leaders can't approve it any more.
 - **A leader's move:** a replacement is needed only if they are the BV's **only** leader.
 - **Who approves a leader's move:** an admin, the Program Director or the Supervising Preacher.
+- **Account requests:** the Program Director and the Supervising Preacher can approve them too.
 - **The notice** when one leader approves a move for both BVs goes to **every** leader of both BVs. Each marks it as read for themselves.
 
 ## Request types
