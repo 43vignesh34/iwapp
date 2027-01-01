@@ -102,6 +102,8 @@ Status legend:
 | Hierarchy explorer screen | ◐ | **Built (ADR 0015):** Units screen for everyone, one tab each for circles, sectors and BVs, with leader and counts; each unit opens its members (names and roles). **Missing:** the two leadership posts at the top, drill-down to members |
 | Family graph view (Cytoscape.js) | ⬜ | Cytoscape is a new dependency: ask first |
 | Groups list and detail screens | ⬜ | |
+| **Scope change (ADR 0025):** account requests: request access, approve by linking or creating, limits on repeat requests | 📝 | `specs/features/member-requests.md`. Master spec amended 2026-12-31 (§1 D2, §6 sign-in and permissions, §5 `member_request`). Repeat-request limits wait on **Q5** |
+| **Scope change (ADR 0025):** BV move and group join requests, approvals, leader swap, past members (journey 8) | 📝 | `specs/features/member-requests.md`. Needs handover (C1) and groups with history (C3) |
 
 ### M3 Engagement
 
@@ -146,7 +148,7 @@ Status legend:
 | Helmet, HSTS, CSP (§6) | ✅ | `plugins/security.ts` |
 | Contract test: OpenAPI diff in CI (§10) | ⬜ | E4. Needs the generated `openapi.json` committed first |
 | Coverage gates: 85% domain/services, 75% web (§10) | ⬜ | |
-| E2E: all seven journeys, desktop + 360 px, axe (§10) | ◐ | Journey 5 only |
+| E2E: all eight journeys (journey 8 added by ADR 0025), desktop + 360 px, axe (§10) | ◐ | Journey 5 only |
 | WCAG 2.1 AA, 360 px first (§7) | ◐ | Ongoing, per screen |
 | Look and feel: devotional palette; the temple supplies logo and colours (§7) | ◐ | **Staging branding** (`feat/brand-iskcon-look`, ADR 0014): temple maroon/coral, Noto Serif headings, mantra strip, logo, darśana photo on sign-in, Founder-Ācārya footer; swap contract in `apps/web/public/brand/README.md`. **Pending:** the temple's original files (SVG logo, photo) for production |
 
@@ -174,6 +176,8 @@ Status legend:
 | **C3** | Groups + group memberships with history | M2 | C1 |
 | **C4** | Family links + family panel; complete journey 4 | M2 | B3 |
 | **C5** | Family graph view (Cytoscape: dependency approval) | M2 | C4 |
+| **C6** | Account requests (ADR 0025, `specs/features/member-requests.md`). Scope change from the 2026-12-30 review. Repeat-request limits wait on Q5 | M2 (scope change) | A2, B3, B4 |
+| **C7** | BV move and group join requests, leader swap, past members (journey 8) | M2 (scope change) | C1, C3, C6 |
 | — | **M2 complete** | | |
 | **D1** | Courses, sessions, attendance grid, engagement (journey 3) | M3 | C3 |
 | **D2** | Progress indicators + records (journey 2) | M3 | Q1 |
@@ -198,7 +202,7 @@ Status legend:
 | ~~Q2 Leaders edit contact details?~~ | **Answered (ADR 0015):** leaders edit all fields of members in scope |
 | ~~Q3 More than one BV at a time?~~ | **Answered (ADR 0015):** one active BV; `membership_one_active_bv` already enforces it |
 | Q4 Domain + DNS owner | E3 |
-| Q5 Data-protection contact | E2 |
+| Q5 Data-protection contact | E2; C6's limits on repeat requests (legal basis for remembering declined requesters, ADR 0025) |
 | Q6 First two administrators | E5 (and the production bootstrap of the first admin user) |
 
 ## 7. Known deviations from the master spec

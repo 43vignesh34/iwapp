@@ -1,6 +1,6 @@
 # IWApp MVP Technical Specification
 
-ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) 2026-12-20 (leaders add users in scope, ADR 0017) and 2026-12-21 (leaders disable users in scope, ADR 0018) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
+ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) 2026-12-20 (leaders add users in scope, ADR 0017) 2026-12-21 (leaders disable users in scope, ADR 0018) and 2026-12-31 (member-initiated requests, ADR 0025) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
 > The shared Claude doc is the master copy; this file is the snapshot Claude Code builds from.
 
 ## 1. Summary and decisions for approval
@@ -12,7 +12,7 @@ The build can start once these decisions are approved:
 | \#  | Decision               | Recommendation                                                                                                                                                      | Main alternative                                                                             |
 |-----|------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | D1  | Database               | One database: Postgres. Hierarchy, family and course questions use joins and recursive queries. Neo4j is deferred to a later phase, if needed.                      | Postgres plus a Neo4j graph copy (earlier draft), or Neo4j only                              |
-| D2  | Sign-in                | Google sign-in only. An admin, or a leader for members in their scope, adds each user by email and links them to a member profile (amended 20 Dec, ADR 0017).     | Phone OTP in a later phase; the temple pays per SMS sent (rate to be quoted by the provider) |
+| D2  | Sign-in                | Google sign-in only. An admin, or a leader for members in their scope, adds each user by email and links them to a member profile (amended 20 Dec, ADR 0017). A person can also request access; a leader or an admin approves it (amended 31 Dec, ADR 0025). | Phone OTP in a later phase; the temple pays per SMS sent (rate to be quoted by the provider) |
 | D3  | Hosting                | Free tiers across providers, all in or near the Singapore region (section 8)                                                                                        | One Oracle Cloud Always Free VM running everything in Docker                                 |
 | D4  | Repository             | One monorepo `iwapp` (pnpm + Turborepo) with web, api and shared packages; private GitHub repo                                                                      | Separate repos per app                                                                       |
 | D5  | Who can see what       | Admins see everything. Leaders see their own unit and everything under it. The Program Director and Supervising Preacher see the whole tree. Members see their own profile and family. Field-level visibility follows member consent. | Leaders see the whole directory                                                              |
@@ -69,7 +69,7 @@ The PRD's data model and MVP list are clear enough to build. Your answers on 7 N
 
 - **Q4.** Which domain will the app use, for example `app.iskconwhitefield.org`, and who manages its DNS?
 
-- **Q5.** Is there a named data-protection contact at the temple? The privacy notice must name one.
+- **Q5.** Is there a named data-protection contact at the temple? The privacy notice must name one. They must also decide the legal basis for remembering declined or blocked access requesters (ADR 0025).
 
 - **Q6.** Who will be the first two administrators?
 
@@ -81,12 +81,12 @@ The MVP covers all nine items in PRD §5 through eight modules. Donations, the m
 |---------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------|
 | Members                   | Create, view, edit and archive profiles. Fields: legal name, initiated name, gender, DOB or birth year, hometown, current locality, workplace, year first connected to Krishna consciousness, phone, email, WhatsApp, notes. Duplicate check by phone, email and fuzzy name before saving. One profile per person. | 2.1, 5.1, 5.6 |
 | Hierarchy                 | Two leadership posts, Program Director and Supervising Preacher, above a Circle → Sector → Bhakti Vriksha tree. Create, rename, move and archive units. Every unit and post must have exactly one active leader: a Circle-Servant (Cakra-Pati), a Sector-Servant (Upacakra-Pati) or a BV Servant-Leader. Co-leaders are optional. A unit is created together with its leader, and a leader is replaced by a handover, so no unit or post is ever left vacant. Drill down from circle to members, and roll up counts. | 2.3, 5.3      |
-| Groups and initiatives    | Groups typed as Service, Initiative, Yatra, Harinama or Course. Each group has an owner and optional co-owners. Members join with a role and a start date. Leaving sets an end date, so history and duration are kept.                                                                                             | 2.2, 5.2      |
+| Groups and initiatives    | Groups typed as Service, Initiative, Yatra, Harinama or Course. Each group has an owner and optional co-owners. Members join with a role and a start date, added by an owner or by asking to join (an owner or co-owner approves, ADR 0025). Leaving sets an end date, so history and duration are kept.                                                                                             | 2.2, 5.2      |
 | Courses and attendance    | A course is a group with numbered sessions. Facilitators mark attendance per session on a phone-friendly grid. Each participant's enrolment shows sessions attended out of the total, first and last dates, and status (enrolled, active, completed, dropped). Participants can be searched by sessions attended.  | 5.8, 5.9      |
 | Spiritual progress        | Admin-configurable indicators, seeded with: daily chanting rounds, Bhakti Steps (Q1), BV tenure (derived) and the four regulative principles (optional). Each value is recorded with an as-of date, giving a history per member.                                                                                   | 2.3, 5.4      |
 | Family                    | Spouse, parent/child, sibling and “other” (with a label) links between existing profiles. Inverse links are created automatically, with no duplicate profiles. A family panel shows on the profile, with a small family-graph view.                                                                                | 2.4, 5.5      |
 | Directory and views       | Search by name, phone or email, with typo tolerance. Filter by unit, group, leader, locality, course engagement and progress. Save filters. Export to CSV (admins only, and logged). The profile page shows family, memberships, leaders and progress in one place.                                                | 2.5, 6        |
-| Access and administration | Google sign-in. Roles: Admin, Leader (scoped) and Member. Users are invited by email. Consent capture, field visibility and an audit log of every change to personal data. CSV import of members and memberships, with a dry-run preview (M4).                                                                     | 3, 4, 5.7     |
+| Access and administration | Google sign-in. Roles: Admin, Leader (scoped) and Member. Users are invited by email, or request access for a leader or admin to approve. Members request BV moves and group joins (ADR 0025). Consent capture, field visibility and an audit log of every change to personal data. CSV import of members and memberships, with a dry-run preview (M4).                                                                     | 3, 4, 5.7     |
 
 **Key user journeys the tests must cover**
 
@@ -103,6 +103,8 @@ The MVP covers all nine items in PRD §5 through eight modules. Donations, the m
 6.  A member withdraws consent. Their optional fields are hidden from leaders, and the change is audit-logged.
 
 7.  An admin hands a sector over from one Sector-Servant to another in a single step. The sector is never without a leader, and its history shows both.
+
+8.  A member asks to move to another Bhakti Vriksha. They stay in their old BV until both BVs' leaders approve. Then the move happens in one step, and both BVs' histories show it. A stranger requests access, and a leader approves by linking the request to the member record that already exists (amended 31 Dec, ADR 0025).
 
 ## 4. Logical architecture
 
@@ -166,7 +168,7 @@ At 10,000 members, each of these takes milliseconds with ordinary indexes.
 
 ## 5. Data model
 
-All data lives in 15 Postgres tables, covering people, structure, engagement, access and audit. All IDs are UUIDv7. Every row has `created_at/by` and `updated_at/by` columns, and a `version` column for optimistic locking.
+All data lives in 16 Postgres tables (15, plus `member_request` from ADR 0025), covering people, structure, engagement, access and audit. All IDs are UUIDv7. Every row has `created_at/by` and `updated_at/by` columns, and a `version` column for optimistic locking.
 
 **Postgres tables**
 
@@ -188,6 +190,7 @@ erDiagram
   progress_indicator ||--o{ progress_record : measures
   person ||--o{ progress_record : has
   person ||--o{ audit_log : "entity_id (no FK)"
+  person ||--o{ member_request : makes
 ```
 
 Person sits at the centre. Membership ties a person to a hierarchy unit or a group, with start and end dates. Attendance and progress records add history without overwriting it.
@@ -207,6 +210,7 @@ Person sits at the centre. Membership ties a person to a hierarchy unit or a gro
 | `progress_record`    | person_id, indicator_id, value, as_of, recorded_by                                                                                                                                   | Append-only history. The latest value is a view.                                                                                                                 |
 | `relationship`       | person_a, person_b, kind, label                                                                                                                                                      | Kind is spouse, parent_of, sibling or other. Unique on (a, b, kind), and a person can't be linked to themselves. Inverse links are derived, not stored.          |
 | `app_user`           | person_id, google_sub, email, is_admin, status, last_login_at                                                                                                                        | Status is invited, active or disabled. Each user links to one person.                                                                                            |
+| `member_request`     | kind, requester, target (unit or group), status, approvals, reason                                                                                                                     | Kind is account, bv_move or group_join. Status is pending, approved, rejected, withdrawn or cancelled. One open request per person per kind (per group for joins). Approval carries out the change in the same transaction. A declined account request's name and locality are deleted. When one leader approves a move for both BVs, each Servant-Leader's read mark on the notice is stored separately. Full rules: `specs/features/member-requests.md` (ADR 0025). |
 | `user_session`       | user_id, refresh_hash, expires_at, revoked_at                                                                                                                                        | Refresh tokens rotate, and only their hashes are stored.                                                                                                         |
 | `audit_log`          | at, actor_id, action, entity, entity_id, changes, request_id                                                                                                                         | Append-only and readable only by admins. Stores the names of changed fields, plus old and new values.                                                            |
 
@@ -222,7 +226,7 @@ Access is denied unless a rule allows it. Each rule combines a role, a scope and
 
 - Sign-in uses Google Identity Services. The API verifies the Google ID token (audience, issuer, expiry), matches the verified email to an invited `app_user`, and stores the Google `sub` for later logins.
 
-- A Google account that hasn't been added gets “Ask your leader or an admin to add you”. No account is created automatically.
+- A Google account that hasn't been added gets “Ask your leader or an admin to add you”, and can **request access**: name and locality, an optional BV, and agreement to the privacy notice first (recorded as consent). A leader whose scope covers that BV, or an admin, approves by linking the request to an existing member or creating one. Repeat requests are limited (30 days, then 90, then blocked); how declined requesters are remembered waits on Q5. No account is ever created without a person approving it (amended 31 Dec, ADR 0025).
 
 - After sign-in, the API issues its own session: a 15-minute access JWT and a rotating 14-day refresh token. Both are `HttpOnly`, `Secure`, `SameSite=Strict` cookies, with a CSRF double-submit token on writes.
 
@@ -238,6 +242,8 @@ Access is denied unless a rule allows it. Each rule combines a role, a scope and
 | Create a member                                  | Yes                                 | Yes, auto-added to the leader's unit                                 | No                                 |
 | Edit profile fields                              | Yes                                 | All fields, for members in scope (Q2, ADR 0015)                      | Own contact and personal fields    |
 | Manage hierarchy and groups                      | Yes                                 | Groups they own (add or remove members, sessions, attendance)        | No                                 |
+| Requests: account, BV move, group join (ADR 0025) | Approve any                        | Approve account requests and members' BV moves in scope (both BVs' leaders must approve a move, or one leader whose scope covers both; both Servant-Leaders are then notified); group owners approve joins; never a leader's own move | Make requests; withdraw their own; see their status |
+| View a unit's past members                       | Yes                                 | In scope                                                             | Own membership history             |
 | Record progress and attendance                   | Yes                                 | In scope                                                             | Own progress (if enabled)          |
 | Family links                                     | Yes                                 | In scope                                                             | Request a link (an admin approves) |
 | View, add, disable and enable users (logins) (ADR 0017, 0018) | Yes, including granting Admin; never disables themselves | For members in scope; never grants Admin or disables an admin | No |
@@ -428,7 +434,7 @@ Every pull request runs four test layers against a real Postgres container, not 
 | Integration (API)   | Vitest, Testcontainers (Postgres 17), Fastify `inject` | Each endpoint end to end through a real database: transactions, constraints, hierarchy and scope queries, migrations up and down          | Every endpoint covered                                          |
 | Permission matrix   | Table-driven integration suite                         | Every endpoint × role (anonymous, member, leader in scope, leader out of scope, Program Director or Supervising Preacher, admin) gives the expected allow or deny and field masking | 100% of endpoints; must pass                                    |
 | Contract            | OpenAPI diff in CI                                     | No unintended breaking change to `/api/v1`, which the mobile app will rely on                                                             | No breaking diff without a version bump                         |
-| End-to-end          | Playwright on the Docker Compose stack with seed data  | The seven journeys in section 3, on desktop and a 360 px phone viewport, with axe accessibility checks                                      | All pass                                                        |
+| End-to-end          | Playwright on the Docker Compose stack with seed data  | The eight journeys in section 3, on desktop and a 360 px phone viewport, with axe accessibility checks                                      | All pass                                                        |
 | Smoke (post-deploy) | Playwright against staging, then prod                  | Sign-in page loads, `/readyz` is green, read-only API checks                                                                              | Deployment rolls back on failure                                |
 
 **Rules that keep tests trustworthy**
