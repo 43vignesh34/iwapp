@@ -7,7 +7,7 @@
 
 ## Goal
 
-Admins create, rename, move, archive and hand over circles, sectors and Bhakti Vrikshas (BVs) in the app. The Program Director and the Supervising Preacher can do the same, so that the work doesn't all fall on the admins. Other leaders can't, except that a BV's leaders can add and remove leaders of their own BV.
+Admins create, rename, move, archive and hand over circles, sectors and Bhakti Vrikshas (BVs) in the app. The Program Director and the Supervising Preacher can do the same, so that the work doesn't all fall on the admins. Other leaders can't, except that they can add and remove leaders in their own scope: a BV leader for their BV, a sector leader for their sector and its BVs, and a circle leader for their circle and everything under it.
 
 The two posts get only this, approving moves, and approving account requests (`member-requests.md`). They still can't make anyone an admin, disable an admin's login, read the audit log or export data.
 
@@ -65,7 +65,9 @@ Every rule here was stated by the developer, or comes from the source named besi
 
 - A unit must always have **at least one** leader.
 - Another leader can be added to a unit at any time.
-- A BV's leader can be added or removed by an admin, the Program Director, the Supervising Preacher or **another leader of that BV**.
+- A unit's leader can be added or removed by an admin, the Program Director, the Supervising Preacher, **another leader of that unit**, or a leader of the sector or circle above it.
+- They can choose **any member** who meets the rules under "Create", from any BV.
+- If that person is in another BV, they leave it automatically, and that BV's leaders can't stop it: "you cannot stop a guy from getting promoted". This is a deliberate exception to the rule that both BVs approve a move (`member-requests.md`).
 - There is no age limit for leading.
 - If a leader steps down and others remain, no replacement is needed. The only leader can't step down without one.
 - A leader's login can be disabled if the unit has another leader. The **only** leader's login can't be disabled until another leader is appointed.
@@ -98,7 +100,8 @@ Every rule here was stated by the developer, or comes from the source named besi
 3. **Archived names:** the existing rule also counts archived units, so it must change: this spec lets an archived unit's name be used again.
 4. **Leader rule:** `org_unit_requires_leader` fails at commit. The API must turn that into a clear error (ADR 0016).
 5. **Seed data:** sector and circle leaders are picked from BV members, so the same person may lead a BV and a sector. That's allowed. But generated leaders have **no login**, which breaks the login rule, so the seed must change.
-6. **16 rounds:** the app doesn't record chanting yet. Progress indicators are D2 (M3), after C1.
+6. **Choosing any member:** leaders can only search people in their own scope today. Choosing a new leader needs a wider search that shows basic details only, like the duplicate check (ADR 0022).
+7. **16 rounds:** the app doesn't record chanting yet. Progress indicators are D2 (M3), after C1.
 
 ## OPEN (waiting on the developer's guide)
 
@@ -162,5 +165,7 @@ Layer: **U** = unit, **I** = integration (real Postgres), **M** = permission mat
 | H35 | Archive a sector with active BVs | The sector and its BVs are archived together, or nothing is | I, E |
 | H36 | Archive the last BV in a sector | Admin is asked about the sector; "no" leaves it active with its leaders | I, E |
 | H38 | A BV leader adds and removes leaders of their own BV; then tries it in a different BV | Allowed; then 403 | I, M |
+| H40 | A sector leader and a circle leader add and remove leaders of their own unit and of a BV under it; then of a unit outside it | Allowed; then 403 | I, M |
+| H41 | A Dwarka leader makes a Puri member a leader of Dwarka | Allowed without Puri's approval; they leave Puri; history shows both | I, E |
 | H39 | The Program Director or Supervising Preacher grants Admin, disables an admin's login, reads the audit log or exports | 403 | M |
 | H37 | Unarchive a BV | Active again. Details wait on guide questions 2, 4 and 5 | I, E |
