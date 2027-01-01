@@ -63,3 +63,15 @@ These are about how circles, sectors and Bhakti Vrikshas (BVs) work at ISKCON Wh
 13. Can the same person lead a BV and a sector at the same time?
 
     Answer:
+
+## Names
+
+14. Can two units have the same name? A unit means a BV, a sector or a circle. For example, two BVs both called Puri, or a BV and a sector both called Puri.
+
+    Answer:
+
+## About building the app
+
+15. Can we use Spring Boot for the backend?
+
+    Answer:

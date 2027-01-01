@@ -107,6 +107,7 @@ The questions, in plain language, are in [`docs/questions-for-guide.md`](../../d
 | Create: requirements for leading a sector or circle, and the 16 rounds check (chanting isn't recorded until D2, M3) | 9, 10 |
 | Moving a whole sector. Until answered, C1 moves only BVs | 11 |
 | Confirming two rules already written above: several leaders with no co-leaders, and leading at two levels | 12, 13 |
+| Names: confirming that two units of the same kind can't share one, and whether units of different kinds can | 14 |
 
 ## Out of scope
 
