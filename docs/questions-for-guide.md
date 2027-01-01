@@ -75,3 +75,70 @@ These are about how circles, sectors and Bhakti Vrikshas (BVs) work at ISKCON Wh
 15. Can we use Spring Boot for the backend?
 
     Answer:
+
+## Spiritual progress
+
+16. What does "number of Bhakti Steps conducted" mean, and do we need to record it?
+
+    Answer:
+
+17. What are the levels a member goes through, in order?
+
+    Answer:
+
+18. Who records a member's chanting rounds: the member, their leader, or either? How often?
+
+    Answer:
+
+## Groups and courses
+
+19. What kinds of groups are there besides services, initiatives, yatras, Harinama and courses?
+
+    Answer:
+
+20. Who runs each group? Can anyone join, or does someone approve it?
+
+    Answer:
+
+21. How many sessions does the Gita course have (12?), and how many must someone attend to complete it?
+
+    Answer:
+
+## Roles
+
+22. What do the Program Director and the Supervising Preacher each do?
+
+    Answer:
+
+## Running the app
+
+23. Who at the temple is responsible for members' personal data? The privacy notice has to name someone.
+
+    Answer:
+
+24. Who should be the first two admins?
+
+    Answer:
+
+25. Which 3 or 4 leaders could try the app before launch?
+
+    Answer:
+
+26. Which web address should the app use, and who manages the temple's domain?
+
+    Answer:
+
+## Answered by the developer, 2027-01-01
+
+Not yet in the master spec. Correct anything that's wrong.
+
+- **Member:** anyone who has logged in. _To settle: an earlier answer said a registered profile is enough, and the master spec (A4) has members who never sign in._
+- **Posts:** there is exactly one Program Director and one Supervising Preacher (matches A9).
+- **Titles:** Circle-Servant (Cakra-Pati), Sector-Servant (Upacakra-Pati) and Servant-Leader are right.
+- **Names:** a person's name stays the same, apart from rare exceptions.
+- **Levels:** any leader can decide that someone has reached the next level.
+- **Chanting rounds:** recorded in the app.
+- **Four regulative principles:** not recorded, because there's no way to keep track of them. _The master spec (§3) lists them as an optional indicator, so it needs an amendment._
+- **Families:** generally join the same BV.
+- **BVs:** there are no separate BVs for men and women.
+- **Children:** a child can be a BV member.
