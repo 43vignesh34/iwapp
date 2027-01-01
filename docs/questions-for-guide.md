@@ -132,11 +132,11 @@ These are about how circles, sectors and Bhakti Vrikshas (BVs) work at ISKCON Wh
 
 Not yet in the master spec. Correct anything that's wrong.
 
-- **Member:** anyone who has logged in. _To settle: an earlier answer said a registered profile is enough, and the master spec (A4) has members who never sign in._
+- **Member:** anyone with a registered profile, whether or not they have ever logged in (matches A4).
 - **Posts:** there is exactly one Program Director and one Supervising Preacher (matches A9).
 - **Titles:** Circle-Servant (Cakra-Pati), Sector-Servant (Upacakra-Pati) and Servant-Leader are right.
 - **Names:** a person's name stays the same, apart from rare exceptions.
-- **Levels:** any leader can decide that someone has reached the next level.
+- **Levels:** a leader decides when someone has reached the next level, but only for people in their own BV, sector or circle (matches master spec §6).
 - **Chanting rounds:** recorded in the app.
 - **Four regulative principles:** not recorded, because there's no way to keep track of them. _The master spec (§3) lists them as an optional indicator, so it needs an amendment._
 - **Families:** generally join the same BV.
