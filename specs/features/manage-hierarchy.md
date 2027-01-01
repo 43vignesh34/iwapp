@@ -7,7 +7,7 @@
 
 ## Goal
 
-Admins create, rename, move, archive and hand over circles, sectors and Bhakti Vrikshas (BVs) in the app. Only admins can: leaders, the Program Director and the Supervising Preacher can't (master spec §6).
+Admins create, rename, move, archive and hand over circles, sectors and Bhakti Vrikshas (BVs) in the app. The Program Director and the Supervising Preacher can do the same, so that the work doesn't all fall on the admins. Other leaders can't, except that a BV's leaders can remove one of that BV's leaders.
 
 ## Rules
 
@@ -48,7 +48,8 @@ Every rule here was stated by the developer, or comes from the source named besi
 
 - A BV that shuts down is archived, not deleted. Its history is kept (master spec §5).
 - Its members and leaders lose their membership of that BV.
-- Archiving a sector that still has active BVs archives those BVs too.
+- Archiving a sector that still has active BVs archives those BVs too. The sector's own leaders lose their role as well.
+- What the admin sees before archiving a sector with BVs in it: to be decided later by the developer.
 - If the last BV in a sector shuts down, the admin is offered the option to shut down the sector as well. If they say no, the sector is left as it is.
 - A BV archived by mistake can be unarchived.
 
@@ -62,6 +63,8 @@ Every rule here was stated by the developer, or comes from the source named besi
 
 - A unit must always have **at least one** leader.
 - Another leader can be added to a unit at any time.
+- A BV's leader can be removed by an admin, the Program Director, the Supervising Preacher or **another leader of that BV**.
+- There is no age limit for leading.
 - If a leader steps down and others remain, no replacement is needed. The only leader can't step down without one.
 - A leader's login can be disabled if the unit has another leader. The **only** leader's login can't be disabled until another leader is appointed.
 - Someone whose login is disabled stops being a leader. If the login is enabled again, they can be made a leader again; it doesn't happen by itself.
@@ -76,7 +79,7 @@ Every rule here was stated by the developer, or comes from the source named besi
 
 ## Conflicts with the master spec (need an ADR and an amendment)
 
-"Several leaders, no co-leaders" changes these:
+"Several leaders, no co-leaders" changes items 1 to 6. Wider rights for the two posts and for BV leaders change item 7.
 
 1. §3 Hierarchy: "exactly one active leader" and "Co-leaders are optional".
 2. §5 `membership`: the `co_leader` role, and "exactly one active `leader`".
@@ -84,6 +87,7 @@ Every rule here was stated by the developer, or comes from the source named besi
 4. ADR 0025 and `member-requests.md`: approvals, leader moves and leader swaps are written for one leader per BV.
 5. ADR 0018 and `disable-user.md`: disabling a login is now refused for a unit's only leader.
 6. Built code: the Units screen and member list show one leader, and the seed creates co-leaders.
+7. §6 and A10: the Program Director and the Supervising Preacher have no "Admin rights such as managing the hierarchy", and leaders can't manage it either.
 
 ## Constraints found in the existing code
 
@@ -139,7 +143,7 @@ Layer: **U** = unit, **I** = integration (real Postgres), **M** = permission mat
 | H18 | Hand over to someone leading the same kind of unit | Refused | I |
 | H19 | Hand over a BV | Members unchanged. The old leader waits on guide question 6 | I |
 | H20 | Two admins edit the same unit | The second is told to reload | I |
-| H21 | Anyone but an admin tries any action | 403, or 401 if signed out | M |
+| H21 | Admin, Program Director and Supervising Preacher try each action; then a member and other leaders | The first three: allowed. The rest: 403, or 401 if signed out (except H38) | M |
 | H22 | Any change | One audit row in the same transaction | I |
 | H23 | New unit uses an archived unit's name | Allowed | I |
 | H24 | A BV leader is appointed to lead a sector | Allowed; they lead both | I |
@@ -155,4 +159,5 @@ Layer: **U** = unit, **I** = integration (real Postgres), **M** = permission mat
 | H34 | A former leader's login is enabled again | They aren't a leader until an admin appoints them | I |
 | H35 | Archive a sector with active BVs | The sector and its BVs are archived together, or nothing is | I, E |
 | H36 | Archive the last BV in a sector | Admin is asked about the sector; "no" leaves it active with its leaders | I, E |
+| H38 | A BV leader removes another leader of the same BV; then tries it in a different BV | Allowed; then 403 | I, M |
 | H37 | Unarchive a BV | Active again. Details wait on guide questions 2, 4 and 5 | I, E |
