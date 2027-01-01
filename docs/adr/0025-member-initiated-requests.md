@@ -1,6 +1,6 @@
 # 0025. Member-initiated requests: account, BV move, group join
 
-- **Status:** Proposed (needs the master-spec amendment; one item waits on Q5)
+- **Status:** Accepted (the limits on repeat account requests wait on Q5)
 - **Date:** 2026-12-31
 
 ## Context
@@ -52,7 +52,7 @@ The developer designed the replacement in a review discussion (2026-12-30 and 31
 
 ## Consequences
 
-- **Master spec amendment needed** (a separate PR): D2 and line 225 (sign-in), line 240 (group owners also approve join requests), §5 (new request table or tables, so no longer "15 tables"), and §3 (a new user journey for a request flow).
+- **Master spec amended** (PR #35): D2 and line 225 (sign-in), line 240 (group owners also approve join requests), §5 (new request table or tables, so no longer "15 tables"), and §3 (a new user journey for a request flow).
 - **Roadmap:** a scope change with no existing increment. BV moves and group joins depend on M2 (groups, memberships with history). Account requests can come earlier.
 - **OPEN, waiting on Q5:**
   - The 30/90/block rule and the block list must keep an identifier (the email, perhaps as a keyed hash) after a decline. If consent is the only legal basis, withdrawing consent forces deletion and defeats both rules.
