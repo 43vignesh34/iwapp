@@ -431,3 +431,39 @@ export async function upsertVisibility(
       });
   }
 }
+
+/**
+ * People who may lead a unit of this kind (ADR 0026), by name, from any BV: not archived, have
+ * signed in, and don't already lead one. The same rules as the hierarchy module's leader check,
+ * which decides; this only keeps the picker from offering someone it would refuse.
+ */
+export async function findLeaderCandidates(
+  db: DbOrTx,
+  query: { text: string; kind: 'circle' | 'sector' | 'bhakti_vriksha' },
+) {
+  return db
+    .select({
+      id: person.id,
+      displayName: person.displayName,
+      bhaktiVriksha: sql<string | null>`(
+        select u.name from ${membership} m join ${orgUnit} u on u.id = m.unit_id
+        where m.person_id = ${person.id} and m.end_date is null
+          and m.role = 'member' and m.unit_kind = 'bhakti_vriksha'
+      )`,
+    })
+    .from(person)
+    .innerJoin(appUser, and(eq(appUser.personId, person.id), eq(appUser.status, 'active')))
+    .where(
+      and(
+        sql`${person.status} <> 'archived'`,
+        nameMatches(query.text, person.legalName, person.displayName),
+        sql`not exists (
+          select 1 from ${membership} m
+          where m.person_id = ${person.id} and m.end_date is null
+            and m.role = 'leader' and m.unit_kind = ${query.kind}
+        )`,
+      ),
+    )
+    .orderBy(asc(person.legalName), asc(person.id))
+    .limit(20);
+}

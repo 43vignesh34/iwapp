@@ -87,3 +87,14 @@ export type CreateUnitBody = z.infer<typeof CreateUnitBodySchema>;
 /** PATCH /api/v1/units/{id}: rename. */
 export const RenameUnitBodySchema = z.object({ name: unitName });
 export type RenameUnitBody = z.infer<typeof RenameUnitBodySchema>;
+
+/** POST /api/v1/units/{id}/leaders: one more leader. */
+export const AddLeaderBodySchema = z.object({ personId: z.uuid('Choose a member') });
+export type AddLeaderBody = z.infer<typeof AddLeaderBodySchema>;
+
+/** POST /api/v1/units/{id}/handover: one leader out, another in, in a single step (journey 7). */
+export const HandoverBodySchema = z.object({
+  fromPersonId: z.uuid(),
+  toPersonId: z.uuid('Choose a member'),
+});
+export type HandoverBody = z.infer<typeof HandoverBodySchema>;

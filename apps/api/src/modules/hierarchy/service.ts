@@ -1,6 +1,7 @@
 import type { Db, DbOrTx } from '@iwapp/db';
 import type {
   CreateUnitBody,
+  HandoverBody,
   UnitDetail,
   UnitKind,
   UnitListResponse,
@@ -226,4 +227,127 @@ export async function renameUnit(
     });
     return getUnit(tx, ctx, unitId);
   });
+}
+
+interface LeaderChange {
+  old: string | null;
+  new: string | null;
+}
+
+/** Counts a change of leaders as a change of the unit (its version goes up), and audits it. */
+async function recordLeaderChange(
+  tx: DbOrTx,
+  ctx: Ctx,
+  unit: { id: string; version: number },
+  action: 'unit.addLeader' | 'unit.removeLeader' | 'unit.handover',
+  leader: LeaderChange,
+): Promise<void> {
+  const by = ctx.actor.userId;
+  if (!(await repo.updateUnitIfVersion(tx, unit.id, unit.version, {}, by))) throw versionMismatch();
+  await recordAudit(tx, {
+    actorId: by,
+    action,
+    entity: 'org_unit',
+    entityId: unit.id,
+    changes: { leader },
+    requestId: ctx.requestId,
+  });
+}
+
+const onlyLeader = (unitName: string) =>
+  new AppError(
+    'conflict',
+    'ONLY_LEADER',
+    `They are the only leader of ${unitName}. Add another leader first.`,
+  );
+const notALeader = () =>
+  new AppError('not_found', 'NOT_A_LEADER', 'They are not a leader of this unit.');
+
+/** Adds a leader: admins, the two posts, and leaders for units in their scope (ADR 0026). */
+export async function addLeader(
+  db: Db,
+  ctx: Ctx,
+  unitId: string,
+  expectedVersion: number,
+  personId: string,
+): Promise<UnitDetail> {
+  assertAllowed(ctx.actor, 'unit.leaders', { type: 'unit', id: unitId });
+  return db.transaction(async (tx) => {
+    await repo.lockHierarchy(tx);
+    const unit = await unitToChange(tx, unitId, expectedVersion);
+    await appoint(tx, ctx, unit, personId);
+    await recordLeaderChange(tx, ctx, unit, 'unit.addLeader', { old: null, new: personId });
+    return getUnit(tx, ctx, unitId);
+  });
+}
+
+/** Removes a leader, who stays a member. Never the only one: a unit always has a leader. */
+export async function removeLeader(
+  db: Db,
+  ctx: Ctx,
+  unitId: string,
+  expectedVersion: number,
+  personId: string,
+): Promise<UnitDetail> {
+  assertAllowed(ctx.actor, 'unit.leaders', { type: 'unit', id: unitId });
+  return db.transaction(async (tx) => {
+    await repo.lockHierarchy(tx);
+    const unit = await unitToChange(tx, unitId, expectedVersion);
+    const leaders = await repo.leadersOf(tx, unitId);
+    if (!leaders.some((l) => l.personId === personId)) throw notALeader();
+    if (leaders.length === 1) throw onlyLeader(unit.name);
+    const by = ctx.actor.userId;
+    await repo.endLeader(tx, { personId, unitId, reason: 'Stepped down', by });
+    await recordLeaderChange(tx, ctx, unit, 'unit.removeLeader', { old: personId, new: null });
+    return getUnit(tx, ctx, unitId);
+  });
+}
+
+/** One leader out, another in, in a single step: no gap, even for the only leader (journey 7). */
+export async function handOver(
+  db: Db,
+  ctx: Ctx,
+  unitId: string,
+  expectedVersion: number,
+  body: HandoverBody,
+): Promise<UnitDetail> {
+  assertAllowed(ctx.actor, 'unit.manage');
+  return db.transaction(async (tx) => {
+    await repo.lockHierarchy(tx);
+    const unit = await unitToChange(tx, unitId, expectedVersion);
+    // Checked before ending anything, or handing over to yourself would look fine.
+    await assertCanLead(tx, body.toPersonId, unit.kind);
+    const ended = await repo.endLeader(tx, {
+      personId: body.fromPersonId,
+      unitId,
+      reason: 'Handed over',
+      by: ctx.actor.userId,
+    });
+    if (!ended) throw notALeader();
+    await appoint(tx, ctx, unit, body.toPersonId);
+    await recordLeaderChange(tx, ctx, unit, 'unit.handover', {
+      old: body.fromPersonId,
+      new: body.toPersonId,
+    });
+    return getUnit(tx, ctx, unitId);
+  });
+}
+
+/**
+ * Ends everything a person leads, because their login is being disabled (ADR 0026). Refused if
+ * they are any unit's only leader. Runs inside the caller's transaction, and must come before it
+ * changes the login: the lock makes a simultaneous appointment wait, then see it disabled.
+ */
+export async function endLeaderships(tx: DbOrTx, ctx: Ctx, personId: string): Promise<void> {
+  await repo.lockHierarchy(tx);
+  for (const unit of await repo.unitsLedBy(tx, personId)) {
+    if ((await repo.leadersOf(tx, unit.id)).length === 1) throw onlyLeader(unit.name);
+    await repo.endLeader(tx, {
+      personId,
+      unitId: unit.id,
+      reason: 'Login disabled',
+      by: ctx.actor.userId,
+    });
+    await recordLeaderChange(tx, ctx, unit, 'unit.removeLeader', { old: personId, new: null });
+  }
 }

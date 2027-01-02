@@ -260,3 +260,183 @@ describe('GET and PATCH /units/{id}', () => {
     expect((await call(admin, 'PATCH', none, { name: 'X' }, ifMatch(1))).statusCode).toBe(404);
   });
 });
+
+const addLeader = (jar: CookieJar, unit: UnitDetail, personId: string) =>
+  call(jar, 'POST', `/units/${unit.id}/leaders`, { personId }, ifMatch(unit.version));
+const removeLeader = (jar: CookieJar, unit: UnitDetail, personId: string) =>
+  call(jar, 'DELETE', `/units/${unit.id}/leaders/${personId}`, undefined, ifMatch(unit.version));
+const firstLeader = (unit: UnitDetail) => unit.leaders[0]?.personId ?? '';
+
+describe('leaders', () => {
+  it('H26, H28, H29: add one, remove one, but never the last', async () => {
+    const unit = await newUnit('bhakti_vriksha', 'Leaders come and go', sector11);
+    const first = firstLeader(unit);
+    const second = await person({ name: 'Second' });
+
+    const added = await addLeader(admin, unit, second.personId);
+    expect(added.statusCode, added.body).toBe(200);
+    const two = added.json<UnitDetail>();
+    expect(two.leaders).toHaveLength(2);
+    expect(two.memberCount).toBe(2);
+
+    const removed = await removeLeader(admin, two, first);
+    expect(removed.statusCode, removed.body).toBe(200);
+    const one = removed.json<UnitDetail>();
+    expect(one.leaders.map((l) => l.personId)).toEqual([second.personId]);
+    expect(one.memberCount).toBe(2); // they stay a member
+
+    expect((await removeLeader(admin, one, second.personId)).json()).toMatchObject({
+      status: 409,
+      code: 'ONLY_LEADER',
+    });
+    expect((await removeLeader(admin, one, first)).json()).toMatchObject({
+      status: 404,
+      code: 'NOT_A_LEADER',
+    });
+    expect(await auditOf(unit.id, 'unit.addLeader')).toHaveLength(1);
+    expect(await auditOf(unit.id, 'unit.removeLeader')).toHaveLength(1);
+  });
+
+  it('H32: two leaders removed at the same moment: one stays', async () => {
+    const unit = await newUnit('circle', 'Both leaving');
+    const two = (await addLeader(admin, unit, (await person()).personId)).json<UnitDetail>();
+    const results = await Promise.all(two.leaders.map((l) => removeLeader(admin, two, l.personId)));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 412]);
+    const after = (await call(admin, 'GET', `/units/${unit.id}`)).json<UnitDetail>();
+    expect(after.leaders).toHaveLength(1);
+  });
+
+  it('H38: a BV leader changes the leaders of their own BV, and of no other', async () => {
+    const leader = await person({ name: 'Own BV' });
+    const mine = await newUnit('bhakti_vriksha', 'My own BV', sector11, leader.personId);
+    const other = await newUnit('bhakti_vriksha', 'Not my BV', sector11);
+    const jar = await signIn(ctx.app, leader.email);
+    const friend = await person();
+    const added = await addLeader(jar, mine, friend.personId);
+    expect(added.statusCode, added.body).toBe(200);
+    expect((await addLeader(jar, other, (await person()).personId)).statusCode).toBe(403);
+    expect((await removeLeader(jar, other, firstLeader(other))).statusCode).toBe(403);
+    // They may step down themselves, now that there are two.
+    expect((await removeLeader(jar, added.json(), leader.personId)).statusCode).toBe(200);
+  });
+
+  it('H40: sector and circle leaders do so for their unit and everything under it', async () => {
+    const circleLeader = await person();
+    const sectorLeader = await person();
+    const circle = await newUnit('circle', 'H40 circle', undefined, circleLeader.personId);
+    const sector = await newUnit('sector', 'H40 sector', circle.id, sectorLeader.personId);
+    const outside = await newUnit('bhakti_vriksha', 'H40 outside', sector11);
+    let bv = await newUnit('bhakti_vriksha', 'H40 BV', sector.id);
+    for (const leader of [sectorLeader, circleLeader]) {
+      const jar = await signIn(ctx.app, leader.email);
+      const res = await addLeader(jar, bv, (await person()).personId);
+      expect(res.statusCode, res.body).toBe(200);
+      bv = res.json<UnitDetail>();
+      expect((await addLeader(jar, outside, (await person()).personId)).statusCode).toBe(403);
+    }
+    const own = await signIn(ctx.app, sectorLeader.email);
+    expect((await addLeader(own, sector, (await person()).personId)).statusCode).toBe(200);
+    expect((await addLeader(own, circle, (await person()).personId)).statusCode).toBe(403);
+  });
+
+  it("H41: a BV leader may promote another BV's member, who leaves that BV", async () => {
+    const puri = await unitIdOf(ctx.database, 'Puri Bhakti Vriksha');
+    const leader = await person();
+    const mine = await newUnit('bhakti_vriksha', 'Promoting BV', sector11, leader.personId);
+    const { personId } = await person({ name: 'Promoted', bv: puri });
+    const res = await addLeader(await signIn(ctx.app, leader.email), mine, personId);
+    expect(res.statusCode, res.body).toBe(200);
+    const rows = (await membershipsOf(personId)).filter((m) => m.role === 'member');
+    expect(rows.find((m) => m.unitId === puri)?.endDate).not.toBeNull();
+    expect(rows.find((m) => m.unitId === mine.id)?.endDate).toBeNull();
+  });
+});
+
+describe('POST /units/{id}/handover', () => {
+  const handOver = (jar: CookieJar, unit: UnitDetail, toPersonId: string) =>
+    call(
+      jar,
+      'POST',
+      `/units/${unit.id}/handover`,
+      { fromPersonId: firstLeader(unit), toPersonId },
+      ifMatch(unit.version),
+    );
+
+  it('H17, H19: the only leader hands over in one step; they stay a member', async () => {
+    const unit = await newUnit('bhakti_vriksha', 'Handed over', sector11);
+    const next = await person({ name: 'Next' });
+    const res = await handOver(preacher, unit, next.personId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<UnitDetail>().leaders).toEqual([
+      { personId: next.personId, displayName: 'Next' },
+    ]);
+    const old = (await membershipsOf(firstLeader(unit))).filter((m) => m.unitId === unit.id);
+    expect(old.find((m) => m.role === 'leader')).toMatchObject({ endReason: 'Handed over' });
+    expect(old.find((m) => m.role === 'member')?.endDate).toBeNull();
+    const [entry] = await auditOf(unit.id, 'unit.handover');
+    expect(entry?.changes).toEqual({ leader: { old: firstLeader(unit), new: next.personId } });
+  });
+
+  it('H18: refuses someone who already leads that kind, and changes nothing', async () => {
+    const unit = await newUnit('bhakti_vriksha', 'Kept', sector11);
+    const other = await newUnit('bhakti_vriksha', 'Has a leader', sector11);
+    const res = await handOver(admin, unit, firstLeader(other));
+    expect(res.json()).toMatchObject({ status: 409, code: 'ALREADY_LEADS' });
+    expect((await handOver(admin, unit, firstLeader(unit))).statusCode).toBe(409); // to themselves
+    const after = (await call(admin, 'GET', `/units/${unit.id}`)).json<UnitDetail>();
+    expect(after).toEqual(unit);
+  });
+});
+
+describe('disabling a leader’s login', () => {
+  const setLogin = (userId: string, action: 'disable' | 'enable', version: number) =>
+    call(admin, 'POST', `/users/${userId}/${action}`, undefined, ifMatch(version));
+
+  it('H30: is refused for the only leader, and leaves the login alone', async () => {
+    const leader = await person();
+    await newUnit('circle', 'Only leader circle', undefined, leader.personId);
+    const res = await setLogin(leader.userId, 'disable', 1);
+    expect(res.json()).toMatchObject({ status: 409, code: 'ONLY_LEADER' });
+    expect(res.body).toContain('Only leader circle');
+    const login = (await call(admin, 'GET', `/users/${leader.userId}`)).json<{ status: string }>();
+    expect(login.status).toBe('active');
+  });
+
+  it('H31, H34: ends the leadership when others remain; enabling does not bring it back', async () => {
+    const leader = await person();
+    const unit = await newUnit('circle', 'Shared circle');
+    await addLeader(admin, unit, leader.personId);
+    expect((await setLogin(leader.userId, 'disable', 1)).statusCode).toBe(200);
+    const leaderIds = async () =>
+      (await call(admin, 'GET', `/units/${unit.id}`))
+        .json<UnitDetail>()
+        .leaders.map((l) => l.personId);
+    expect(await leaderIds()).toEqual([firstLeader(unit)]);
+    expect((await setLogin(leader.userId, 'enable', 2)).statusCode).toBe(200);
+    expect(await leaderIds()).toEqual([firstLeader(unit)]);
+  });
+});
+
+describe('GET /members/leader-candidates', () => {
+  it('offers people from any BV who may lead: names and BVs only', async () => {
+    const puri = await unitIdOf(ctx.database, 'Puri Bhakti Vriksha');
+    const ok = await person({ name: 'Zulfiqar ready', bv: puri });
+    await person({ name: 'Zulfiqar unused', login: 'invited' });
+    await person({ name: 'Zulfiqar disabled', login: 'disabled' });
+    const busy = await person({ name: 'Zulfiqar leads' });
+    await newUnit('bhakti_vriksha', 'Busy BV', sector11, busy.personId);
+
+    const leader = await signIn(ctx.app, TEST_USERS.bvLeader.email);
+    const search = async (kind: string) =>
+      (await call(leader, 'GET', `/members/leader-candidates?kind=${kind}&q=zulfiqar`)).json<{
+        items: { id: string }[];
+      }>().items;
+    expect(await search('bhakti_vriksha')).toEqual([
+      { id: ok.personId, displayName: 'Zulfiqar ready', bhaktiVriksha: 'Puri Bhakti Vriksha' },
+    ]);
+    // Someone who leads a BV may still lead a sector.
+    expect((await search('sector')).map((c) => c.id).sort()).toEqual(
+      [ok.personId, busy.personId].sort(),
+    );
+  });
+});

@@ -4,6 +4,8 @@ import type {
   CreateMemberBody,
   DuplicateQuery,
   DuplicatesResponse,
+  LeaderCandidatesQuery,
+  LeaderCandidatesResponse,
   MemberDetail,
   MemberListResponse,
   UpdateMemberBody,
@@ -427,6 +429,16 @@ export async function findDuplicates(
       canOpen: authorize(ctx.actor, 'member.read', { type: 'person', id: row.id, unitIds }),
     })),
   };
+}
+
+/** Who can be made a leader. For leaders and admins, who appoint them; names and BVs only. */
+export async function findLeaderCandidates(
+  db: Db,
+  ctx: Ctx,
+  query: LeaderCandidatesQuery,
+): Promise<LeaderCandidatesResponse> {
+  assertAllowed(ctx.actor, 'member.list');
+  return { items: await repo.findLeaderCandidates(db, { text: query.q, kind: query.kind }) };
 }
 
 /** Uniqueness of the consent in force (the partial unique index) → 409, not 500. */
