@@ -5,20 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { freshDatabase } from './database.ts';
 
 let database: Awaited<ReturnType<typeof freshDatabase>>;
-/** People who lead the units these tests create. */
-let leaderId: string;
 let successorId: string;
 beforeAll(async () => {
   database = await freshDatabase();
-  const rows = await database.db
-    .insert(person)
-    .values([
-      { legalName: 'Rule Test Leader', displayName: 'Leader', locality: 'Whitefield' },
-      { legalName: 'Rule Test Successor', displayName: 'Successor', locality: 'Hoodi' },
-    ])
-    .returning();
-  leaderId = rows[0]?.id ?? '';
-  successorId = rows[1]?.id ?? '';
+  successorId = await newPerson('Successor');
 });
 afterAll(async () => {
   await database.close();
@@ -38,8 +28,21 @@ async function pgErrorCode(query: Promise<unknown>): Promise<string | undefined>
   return (await pgError(query)).code;
 }
 
-/** Creates a unit and appoints its leader in ONE transaction, as the leader rule requires. */
+async function newPerson(name: string): Promise<string> {
+  const [row] = await database.db
+    .insert(person)
+    .values({ legalName: `Rule Test ${name}`, displayName: name, locality: 'Whitefield' })
+    .returning({ id: person.id });
+  if (!row) throw new Error('insert failed');
+  return row.id;
+}
+
+/**
+ * Creates a unit and appoints its leader in ONE transaction, as the leader rule requires. A new
+ * leader each time, because a person leads at most one unit of each kind (ADR 0026).
+ */
 async function createUnit(values: typeof orgUnit.$inferInsert) {
+  const leaderId = await newPerson(`Leader of ${values.name}`);
   return database.db.transaction(async (tx) => {
     const [unit] = await tx.insert(orgUnit).values(values).returning();
     if (!unit) throw new Error('insert failed');
@@ -119,11 +122,24 @@ describe('org_unit tree rules (enforced by Postgres, ADR 0013: circle → sector
     ).toBe('23503'); // foreign_key_violation
   });
 
-  it('rejects two circles with the same name (NULLS NOT DISTINCT)', async () => {
-    await createUnit({ kind: 'circle', name: 'Twin' });
-    expect(
-      await pgErrorCode(database.db.insert(orgUnit).values({ kind: 'circle', name: 'Twin' })),
-    ).toBe('23505'); // unique_violation
+  it('rejects two active units of one kind with the same name, whatever the capitals or parent', async () => {
+    const one = await createUnit({ kind: 'circle', name: 'Name circle one' });
+    const two = await createUnit({ kind: 'circle', name: 'Name circle two' });
+    const sector = (parentId: string, name: string) =>
+      createUnit({ kind: 'sector', parentId, parentKind: 'circle', name });
+    await sector(one.id, 'Twin');
+    expect(await pgError(sector(two.id, 'TWIN'))).toEqual({
+      code: '23505',
+      constraint: 'org_unit_active_name_key',
+    });
+    // Another kind may use the name.
+    expect(await pgError(createUnit({ kind: 'circle', name: 'Twin' }))).toEqual({});
+  });
+
+  it("lets a new unit take an archived one's name", async () => {
+    const old = await createUnit({ kind: 'circle', name: 'Reused name' });
+    await database.db.update(orgUnit).set({ active: false }).where(eq(orgUnit.id, old.id));
+    expect(await pgError(createUnit({ kind: 'circle', name: 'Reused name' }))).toEqual({});
   });
 });
 
@@ -148,6 +164,75 @@ describe('every level has a leader (deferred constraint triggers, ADR 0016)', ()
       code: '23514',
       constraint: 'org_unit_requires_leader',
     });
+  });
+
+  it('lets a unit have several leaders, and lets all but the last go (ADR 0026)', async () => {
+    const unit = await createUnit({ kind: 'circle', name: 'Two leaders circle' });
+    const second = await newPerson('Second leader');
+    await database.db
+      .insert(membership)
+      .values({ personId: second, unitId: unit.id, unitKind: 'circle', role: 'leader' });
+    const end = () =>
+      database.db
+        .update(membership)
+        .set({ endDate: sql`current_date` })
+        .where(and(activeLeaderOf(unit.id), eq(membership.personId, second)));
+    expect(await pgError(end())).toEqual({});
+  });
+
+  it('keeps one leader when two leave at the same moment', async () => {
+    const unit = await createUnit({ kind: 'circle', name: 'Race circle' });
+    await database.db.insert(membership).values({
+      personId: await newPerson('Race second'),
+      unitId: unit.id,
+      unitKind: 'circle',
+      role: 'leader',
+    });
+    const leaders = await database.db
+      .select({ id: membership.id })
+      .from(membership)
+      .where(activeLeaderOf(unit.id));
+    expect(leaders).toHaveLength(2);
+
+    // Both transactions end "their" leader before either commits: the worst case.
+    let ready = 0;
+    const { promise: bothReady, resolve: open } = Promise.withResolvers<undefined>();
+    const results = await Promise.all(
+      leaders.map((l) =>
+        pgError(
+          database.db.transaction(async (tx) => {
+            await tx
+              .update(membership)
+              .set({ endDate: sql`current_date` })
+              .where(eq(membership.id, l.id));
+            if (++ready === 2) open(undefined);
+            await bothReady;
+          }),
+        ),
+      ),
+    );
+    expect(results.filter((r) => r.code === undefined)).toHaveLength(1);
+    expect(results.filter((r) => r.constraint === 'org_unit_requires_leader')).toHaveLength(1);
+  });
+
+  it('rejects one person leading two units of a kind, and any new co-leader (ADR 0026)', async () => {
+    const first = await createUnit({ kind: 'circle', name: 'Led circle one' });
+    const second = await createUnit({ kind: 'circle', name: 'Led circle two' });
+    const [leader] = await database.db
+      .select({ personId: membership.personId })
+      .from(membership)
+      .where(activeLeaderOf(first.id));
+    const values = {
+      personId: leader?.personId ?? '',
+      unitId: second.id,
+      unitKind: 'circle' as const,
+    };
+    expect(
+      await pgError(database.db.insert(membership).values({ ...values, role: 'leader' })),
+    ).toEqual({ code: '23505', constraint: 'membership_one_led_unit_per_kind' });
+    expect(
+      await pgError(database.db.insert(membership).values({ ...values, role: 'co_leader' })),
+    ).toEqual({ code: '23514', constraint: 'membership_unit_role' });
   });
 
   it('accepts a handover in one transaction, and keeps both leaders in the history', async () => {
@@ -188,7 +273,7 @@ describe('every level has a leader (deferred constraint triggers, ADR 0016)', ()
   it('keeps a leadership post filled: no vacancy, but a handover is fine', async () => {
     await database.db
       .insert(leadershipPost)
-      .values({ personId: leaderId, post: 'program_director' });
+      .values({ personId: await newPerson('Director'), post: 'program_director' });
     const current = and(
       eq(leadershipPost.post, 'program_director'),
       isNull(leadershipPost.endDate),

@@ -56,7 +56,13 @@ function UnitTable({ info, units }: { info: KindInfo; units: UnitSummary[] }) {
                 </Anchor>
               </Table.Th>
               {info.parentLabel && <Table.Td>{u.parentName}</Table.Td>}
-              <Table.Td>{u.leaderName ?? <Text c="red">No leader</Text>}</Table.Td>
+              <Table.Td>
+                {u.leaderNames.length > 0 ? (
+                  u.leaderNames.join(', ')
+                ) : (
+                  <Text c="red">No leader</Text>
+                )}
+              </Table.Td>
               <Table.Td ta="right">{u.memberCount}</Table.Td>
             </Table.Tr>
           ))}

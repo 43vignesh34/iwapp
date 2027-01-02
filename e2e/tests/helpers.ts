@@ -12,6 +12,12 @@ export async function signInAs(page: Page, account: string) {
   await expect(page).toHaveURL(/\/profile$/);
 }
 
+/** Signs out and waits for it to finish: until then the old session still works. */
+export async function signOut(page: Page) {
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+}
+
 /** Opens the menu on phones (behind the burger); a no-op on desktop. */
 export async function openMenu(page: Page) {
   const burger = page.getByRole('button', { name: 'Toggle menu' });

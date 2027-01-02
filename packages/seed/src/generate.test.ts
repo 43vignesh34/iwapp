@@ -33,11 +33,22 @@ describe('generate', () => {
     for (const u of Object.values(TEST_USERS)) expect(emails).toContain(u.email);
   });
 
-  it('gives every unit exactly one leader', () => {
-    for (const unit of small.orgUnits) {
-      const leaders = small.memberships.filter((m) => m.unitId === unit.id && m.role === 'leader');
-      expect(leaders, unit.name).toHaveLength(1);
-    }
+  it('gives every unit a leader, and some BVs several (ADR 0026)', () => {
+    const counts = small.orgUnits.map(
+      (unit) => small.memberships.filter((m) => m.unitId === unit.id && m.role === 'leader').length,
+    );
+    expect(Math.min(...counts)).toBe(1);
+    expect(Math.max(...counts)).toBeGreaterThan(1);
+  });
+
+  it('gives every leader an active login, and at most one led unit of each kind (ADR 0026)', () => {
+    const leaders = small.memberships.filter((m) => m.role === 'leader');
+    const active = new Set(
+      small.appUsers.filter((u) => u.status === 'active').map((u) => u.personId),
+    );
+    for (const m of leaders) expect(active.has(m.personId)).toBe(true);
+    const led = leaders.map((m) => `${m.personId} ${m.unitKind}`);
+    expect(new Set(led).size).toBe(led.length);
   });
 
   it('fills each leadership post once; the test preacher is the Supervising Preacher', () => {

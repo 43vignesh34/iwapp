@@ -22,7 +22,7 @@ const UNITS = {
       name: 'Sector 1.1',
       parentId: null,
       parentName: null,
-      leaderName: 'L',
+      leaderNames: ['L'],
       memberCount: 9,
     },
     {
@@ -31,7 +31,7 @@ const UNITS = {
       name: 'Dwarka Bhakti Vriksha',
       parentId: id(1),
       parentName: 'Sector 1.1',
-      leaderName: 'L',
+      leaderNames: ['L'],
       memberCount: 9,
     },
   ],

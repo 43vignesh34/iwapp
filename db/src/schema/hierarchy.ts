@@ -54,8 +54,11 @@ export const orgUnit = pgTable(
        OR (${t.kind} = 'bhakti_vriksha' AND ${t.parentId} IS NOT NULL AND ${t.parentKind} = 'sector')`,
     ),
     check('org_unit_name_not_blank', sql`btrim(${t.name}) <> ''`),
-    // No two siblings share a name. NULLS NOT DISTINCT makes this hold for sectors (parent NULL).
-    unique('org_unit_sibling_name_key').on(t.parentId, t.name).nullsNotDistinct(),
+    // No two ACTIVE units of one kind share a name, ignoring capitals (ADR 0026). An archived
+    // unit's name can be used again, so the index covers active rows only.
+    uniqueIndex('org_unit_active_name_key')
+      .on(t.kind, sql`lower(${t.name})`)
+      .where(sql`${t.active}`),
     index('org_unit_parent_id_idx').on(t.parentId),
   ],
 );
@@ -97,7 +100,11 @@ export const membership = pgTable(
       foreignColumns: [orgUnit.id, orgUnit.kind],
     }),
     // owner/facilitator are group roles; they become valid when group_id arrives (M2).
-    check('membership_unit_role', sql`${t.role} IN ('member', 'leader', 'co_leader')`),
+    // co_leader was dropped (ADR 0026): only ended rows, kept as history, may still have it.
+    check(
+      'membership_unit_role',
+      sql`${t.role} IN ('member', 'leader') OR (${t.role} = 'co_leader' AND ${t.endDate} IS NOT NULL)`,
+    ),
     check('membership_dates', sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
     check('membership_end_reason', sql`${t.endReason} IS NULL OR ${t.endDate} IS NOT NULL`),
     // Q3: at most one active BV membership per person.
@@ -106,9 +113,10 @@ export const membership = pgTable(
       .where(
         sql`${t.endDate} IS NULL AND ${t.role} = 'member' AND ${t.unitKind} = 'bhakti_vriksha'`,
       ),
-    // At most one active leader per unit (co-leaders are unlimited).
-    uniqueIndex('membership_one_active_leader')
-      .on(t.unitId)
+    // A unit may have several leaders, but a person leads at most one unit of each kind
+    // (ADR 0026). "At least one leader per unit" is a trigger: see migration 0005 and 0010.
+    uniqueIndex('membership_one_led_unit_per_kind')
+      .on(t.personId, t.unitKind)
       .where(sql`${t.endDate} IS NULL AND ${t.role} = 'leader'`),
     // No duplicate active rows for the same person, unit and role.
     uniqueIndex('membership_active_unique')

@@ -16,7 +16,7 @@ const TREE: UnitListResponse = {
       name: 'Circle 1',
       parentId: null,
       parentName: null,
-      leaderName: 'Gopal',
+      leaderNames: ['Gopal'],
       memberCount: 12,
     },
     {
@@ -25,7 +25,7 @@ const TREE: UnitListResponse = {
       name: 'Sector 1.1',
       parentId: id(1),
       parentName: 'Circle 1',
-      leaderName: 'Meera',
+      leaderNames: ['Meera'],
       memberCount: 12,
     },
     {
@@ -34,7 +34,7 @@ const TREE: UnitListResponse = {
       name: 'Dwarka Bhakti Vriksha',
       parentId: id(2),
       parentName: 'Sector 1.1',
-      leaderName: 'Asha',
+      leaderNames: ['Asha', 'Bhima'],
       memberCount: 7,
     },
     {
@@ -43,7 +43,7 @@ const TREE: UnitListResponse = {
       name: 'Puri Bhakti Vriksha',
       parentId: id(2),
       parentName: 'Sector 1.1',
-      leaderName: 'Ravi',
+      leaderNames: ['Ravi'],
       memberCount: 5,
     },
   ],
@@ -77,6 +77,7 @@ describe('the Units screen', () => {
       'Puri Bhakti Vriksha',
     ]);
     expect(screen.getByRole('columnheader', { name: 'Servant-Leader' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Asha, Bhima' })).toBeInTheDocument(); // several leaders
     expect(screen.getByRole('columnheader', { name: 'Sector' })).toBeInTheDocument();
   });
 
