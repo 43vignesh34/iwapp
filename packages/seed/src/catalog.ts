@@ -69,4 +69,6 @@ export const TEST_USERS = {
   member: { email: 'member@iwapp.test', name: 'Test Member' },
   // Holds the Supervising Preacher post (ADR 0013): a leader whose scope is the whole tree.
   preacher: { email: 'preacher@iwapp.test', name: 'Test Supervising Preacher' },
+  // Holds the other post, with the same scope.
+  director: { email: 'director@iwapp.test', name: 'Test Program Director' },
 } as const;

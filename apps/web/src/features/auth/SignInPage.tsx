@@ -21,12 +21,13 @@ const SHOW_TEST_SIGN_IN = import.meta.env.DEV || import.meta.env.VITE_TEST_SIGN_
 /** The lotus watermark's path comes from brand.ts, handed to the CSS as a custom property. */
 const WATERMARK = { '--watermark': `url(${brand.images.lotusWatermark})` } as CSSProperties;
 
+// One per role, never one per unit.
 const TEST_ACCOUNTS = [
-  { value: 'member@iwapp.test', label: 'Member (Dwarka BV)' },
-  { value: 'leader@iwapp.test', label: 'BV leader (Dwarka)' },
-  { value: 'circle-leader@iwapp.test', label: 'Circle leader (Circle 1)' },
-  { value: 'other-leader@iwapp.test', label: 'BV leader (Srirangam, Circle 2)' },
-  { value: 'preacher@iwapp.test', label: 'Supervising Preacher (whole tree)' },
+  { value: 'member@iwapp.test', label: 'Member' },
+  { value: 'leader@iwapp.test', label: 'Leader' },
+  { value: 'circle-leader@iwapp.test', label: 'Circle leader' },
+  { value: 'preacher@iwapp.test', label: 'Supervising Preacher' },
+  { value: 'director@iwapp.test', label: 'Program Director' },
   { value: 'admin@iwapp.test', label: 'Admin' },
   { value: 'newcomer@iwapp.test', label: 'Someone new (no login)' },
 ];

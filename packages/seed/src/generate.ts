@@ -183,15 +183,11 @@ export function generate({ size, seed }: GenerateOptions): SeedData {
     join(leader, circle, 'leader');
   }
 
-  // 5. Leadership posts above the tree (ADR 0013): the test account is the Supervising Preacher,
-  //    and a generated person is the Program Director.
-  const programDirector = faker.helpers.arrayElement(
-    people.filter((p) => p.status === 'active' && !isTestPerson(p)),
-  );
+  // 5. Leadership posts above the tree (ADR 0013): a test account holds each one.
   const leadershipPosts: SeedLeadershipPost[] = [
     {
       id: newId(),
-      personId: programDirector.id,
+      personId: testPeople.director.id,
       post: 'program_director',
       startDate: date('2015-01-01', '2020-12-31'),
     },
