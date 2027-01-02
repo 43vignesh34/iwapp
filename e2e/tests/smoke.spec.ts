@@ -8,7 +8,7 @@ test('the sign-in page loads and is accessible', async ({ page }) => {
 });
 
 test('a member signs in and sees the shell: their profile and Units', async ({ page }) => {
-  await signInAs(page, 'Member (Dwarka BV)');
+  await signInAs(page, 'Member');
   await expect(page.getByRole('heading', { name: 'Member' })).toBeVisible();
   await openMenu(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
@@ -17,7 +17,7 @@ test('a member signs in and sees the shell: their profile and Units', async ({ p
 });
 
 test('journey 5: a member corrects their own phone number', async ({ page }) => {
-  await signInAs(page, 'Member (Dwarka BV)');
+  await signInAs(page, 'Member');
   await openAccountMenu(page);
   await expectAccessible(page);
   await page.getByRole('menuitem', { name: 'Edit my profile' }).click();
@@ -29,7 +29,7 @@ test('journey 5: a member corrects their own phone number', async ({ page }) => 
 test('a BV leader sees Members scoped to their BV, with a Unit column, and can edit them', async ({
   page,
 }) => {
-  await signInAs(page, 'BV leader (Dwarka)');
+  await signInAs(page, 'Leader');
   await openMenu(page);
   await page
     .getByRole('navigation', { name: 'Main' })
@@ -74,7 +74,7 @@ test('the Units screen lists circles, sectors and BVs separately, scoped to the 
 test("a plain member opens another BV and sees its members' names, no contact details", async ({
   page,
 }) => {
-  await signInAs(page, 'Member (Dwarka BV)');
+  await signInAs(page, 'Member');
   await openMenu(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Units' }).click();
   await page.getByRole('tab', { name: /Bhakti Vrikshas/ }).click();
@@ -82,7 +82,7 @@ test("a plain member opens another BV and sees its members' names, no contact de
   await expect(
     page.getByRole('heading', { level: 2, name: 'Srirangam Bhakti Vriksha' }),
   ).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Servant-Leader' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Servant-Leader' }).first()).toBeVisible();
   await expect(page.getByText(/\+91|@example\.com/)).toHaveCount(0);
   await expectAccessible(page);
 });
@@ -97,7 +97,7 @@ test('signing out returns to the sign-in page, and the session is gone', async (
 test('a BV leader adds a login in their BV, disables it and enables it again (ADR 0017, 0018)', async ({
   page,
 }, testInfo) => {
-  await signInAs(page, 'BV leader (Dwarka)');
+  await signInAs(page, 'Leader');
   await openMenu(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click();
   await expect(page.getByRole('heading', { name: 'Users with app access' })).toBeVisible();
@@ -152,7 +152,7 @@ test('a BV leader adds a login in their BV, disables it and enables it again (AD
 test('a BV leader adds a member to their BV, archives them and brings them back (ADR 0021)', async ({
   page,
 }, testInfo) => {
-  await signInAs(page, 'BV leader (Dwarka)');
+  await signInAs(page, 'Leader');
   await openMenu(page);
   await page
     .getByRole('navigation', { name: 'Main' })
@@ -188,7 +188,7 @@ test('a BV leader adds a member to their BV, archives them and brings them back 
 test('journey 6: a member withdraws consent and their leader stops seeing their details (ADR 0023)', async ({
   page,
 }) => {
-  await signInAs(page, 'Member (Dwarka BV)');
+  await signInAs(page, 'Member');
   await expect(page.getByRole('heading', { name: 'Privacy and consent' })).toBeVisible();
   // No consent yet (desktop run) or withdrawn (the phone run after it): either way, consent first.
   await page.getByRole('button', { name: 'Read the notice and consent' }).click();
@@ -206,7 +206,7 @@ test('journey 6: a member withdraws consent and their leader stops seeing their 
   await expectAccessible(page);
 
   await signOut(page);
-  await signInAs(page, 'BV leader (Dwarka)');
+  await signInAs(page, 'Leader');
   await openMenu(page);
   await page
     .getByRole('navigation', { name: 'Main' })
@@ -306,7 +306,7 @@ test('journeys 1 and 7: an admin builds a circle, hands over, moves a BV and arc
 test("a BV leader adds and removes a leader; a unit's only leader can't be disabled (ADR 0026)", async ({
   page,
 }) => {
-  await signInAs(page, 'BV leader (Dwarka)');
+  await signInAs(page, 'Leader');
   await page.goto('/units');
   await page.getByRole('tab', { name: /Bhakti Vrikshas/ }).click();
   await page.getByRole('link', { name: 'Dwarka Bhakti Vriksha' }).click();
@@ -384,7 +384,7 @@ test('journey 8: a stranger asks for access, and a BV leader approves (ADR 0025)
   await page.getByRole('button', { name: 'Ask for access' }).click();
   await expect(page.getByText('Your request is pending.')).toBeVisible();
 
-  await signInAs(page, 'BV leader (Dwarka)');
+  await signInAs(page, 'Leader');
   await openMenu(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('link', { name: /Requests/ }).click();
@@ -422,7 +422,7 @@ test('journey 8: a stranger asks for access, and a BV leader approves (ADR 0025)
   await expect(dialog).toBeHidden();
   await signOut(page);
 
-  await signInAs(page, 'BV leader (Dwarka)');
+  await signInAs(page, 'Leader');
   await page.goto('/requests');
   const notices = page.getByRole('region', { name: 'Notices' });
   await expect(notices).toContainText(

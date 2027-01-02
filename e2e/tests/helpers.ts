@@ -6,7 +6,7 @@ export async function signInAs(page: Page, account: string) {
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.getByRole('combobox', { name: 'Sign in as' }).click();
-  await page.getByRole('option', { name: account }).click();
+  await page.getByRole('option', { name: account, exact: true }).click();
   // exact: once Google's script has loaded, its "Sign in with Google" button matches too.
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/profile$/);
