@@ -49,6 +49,7 @@ const FIELD_FOR_CODE: Record<string, Field> = {
   INVALID_PHONE: 'phone',
   INVALID_WHATSAPP: 'whatsapp',
   DOB_IN_FUTURE: 'dob',
+  NOT_A_CHILD: 'dob',
   YEAR_IN_FUTURE: 'birthYear',
   BIRTH_YEAR_MISMATCH: 'birthYear',
 };

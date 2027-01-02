@@ -14,6 +14,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ArchiveActions } from './ArchiveActions';
+import { ChildrenCard } from './ChildrenCard';
 import { useMe } from '../auth/api';
 import { MemberEditForm } from './MemberEditForm';
 import { LoginCard } from '../users/LoginCard';
@@ -129,7 +130,9 @@ export function MemberProfile({ member, edit }: { member: MemberDetail; edit?: E
           {member.guardian ? (
             <>
               Guardian:{' '}
+              {/* Underlined: inside a sentence, colour alone doesn't mark a link (WCAG 1.4.1). */}
               <Anchor
+                underline="always"
                 renderRoot={(props) => (
                   <Link to="/members/$id" params={{ id: member.guardian?.id ?? '' }} {...props} />
                 )}
@@ -191,6 +194,7 @@ export function MemberProfile({ member, edit }: { member: MemberDetail; edit?: E
           </Stack>
         )}
       </Card>
+      {!editing && <ChildrenCard member={member} />}
       {!editing && <LoginCard member={member} />}
       {!editing && <PrivacyPanel member={member} />}
       {!editing && <HistoryLink memberId={member.id} />}

@@ -434,3 +434,38 @@ test('journey 8: a stranger asks for access, and a BV leader approves (ADR 0025)
   await read.click();
   await expect(read).toBeHidden();
 });
+
+test('a parent adds their child, and the BV leader is told (ADR 0031)', async ({
+  page,
+}, testInfo) => {
+  // Unlike names: the second run would otherwise be asked whether it's the same child.
+  const name = testInfo.project.name === 'desktop' ? 'Nimai Pandit' : 'Lalita Sundari';
+  await signInAs(page, 'Member');
+  const card = page.getByRole('region', { name: 'My children' });
+  await card.getByRole('button', { name: 'Add my child' }).click();
+  await card.getByLabel('Child’s name').fill(name);
+  await card.getByLabel('Date of birth').fill(`${String(new Date().getFullYear() - 8)}-01-01`);
+  await card.getByRole('checkbox', { name: /I am their parent/ }).check();
+  await expectAccessible(page);
+  await card.getByRole('button', { name: 'Add child' }).click();
+  await expect(card.getByRole('status')).toContainText(`${name} was added.`);
+  await expectAccessible(page);
+
+  // The child's profile is the parent's to look after, with consent already given.
+  await card.getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  await expect(page.getByText(/Consent given .*\(online, by their guardian\)/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
+  await expectAccessible(page);
+  await signOut(page);
+
+  await signInAs(page, 'Leader');
+  await page.goto('/requests');
+  const notices = page.getByRole('region', { name: 'Notices' });
+  await expect(notices).toContainText(`added their child ${name} to Dwarka Bhakti Vriksha.`);
+  await expectAccessible(page);
+  await notices.getByRole('link', { name }).click();
+  // A child's contact details are for the parent and admins (ADR 0024).
+  await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  await expect(page.getByText('Hidden by the member').first()).toBeVisible();
+});
