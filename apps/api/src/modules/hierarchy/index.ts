@@ -4,6 +4,7 @@ export {
   addUnitMember,
   findUnit,
   holdsPost,
+  leadersOf,
   leadsAnything,
   scopeUnitIds,
 } from './repo.ts';

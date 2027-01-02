@@ -246,6 +246,26 @@ export const MATRIX: MatrixRow[] = [
   },
   {
     method: 'GET',
+    route: '/api/v1/children',
+    url: () => '/api/v1/children',
+    // Everyone gets their own children only (ADR 0031).
+    expect: ALL_SIGNED_IN(200),
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/children',
+    url: () => '/api/v1/children',
+    // Any adult member, for their own child: the API makes them the guardian.
+    body: () => ({
+      name: `Matrix ${crypto.randomUUID()}`,
+      dob: `${String(new Date().getFullYear() - 8)}-01-01`,
+      agreed: true,
+      addAnyway: true,
+    }),
+    expect: ALL_SIGNED_IN(201),
+  },
+  {
+    method: 'GET',
     route: '/api/v1/audit',
     url: () => '/api/v1/audit',
     // Readable only by admins (spec §6), post holders included in the refusal.

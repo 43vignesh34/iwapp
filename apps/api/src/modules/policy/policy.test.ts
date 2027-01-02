@@ -47,6 +47,27 @@ describe('authorize', () => {
     expect(authorize(member, 'member.read', udupiPerson)).toBe(false);
   });
 
+  it('lets a guardian look after their child’s profile as a member does their own (ADR 0031)', () => {
+    const child: PersonResource = {
+      type: 'person',
+      id: 'p-c',
+      unitIds: [UDUPI],
+      guardianId: 'p-member',
+    };
+    for (const action of [
+      'member.read',
+      'member.update',
+      'member.consent',
+      'member.visibility',
+    ] as const) {
+      expect(authorize(member, action, child), action).toBe(true);
+      expect(authorize(dwarkaLeader, action, child), action).toBe(false);
+    }
+    expect(authorize(member, 'member.updateAll', child)).toBe(false);
+    expect(authorize(member, 'member.archive', child)).toBe(false);
+    expect(authorize(member, 'user.invite', child)).toBe(false);
+  });
+
   it('lets members edit their own contact details, not others', () => {
     expect(authorize(member, 'member.update', memberProfile)).toBe(true);
     expect(authorize(member, 'member.update', udupiPerson)).toBe(false);

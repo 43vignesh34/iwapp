@@ -35,7 +35,9 @@ export const GROUP_OF_INPUT = {
   whatsapp: 'contact',
 } as const satisfies Record<string, FieldGroup>;
 
-export const ConsentMethodSchema = z.enum(['self', 'paper', 'leader']);
+/** How it was given: online by the member or a child's guardian, on paper, or told to a leader. */
+export const ConsentMethodSchema = z.enum(['self', 'paper', 'leader', 'guardian']);
+export type ConsentMethod = z.infer<typeof ConsentMethodSchema>;
 
 /** A member's consent as the profile shows it. */
 export const ConsentStateSchema = z.object({
@@ -50,7 +52,8 @@ export type ConsentState = z.infer<typeof ConsentStateSchema>;
 
 /**
  * POST /members/{id}/consent. The member records their own (`self`); a leader in scope or an admin
- * records one given on paper or in person (`paper`, `leader`).
+ * records one given on paper or in person (`paper`, `leader`). A child's guardian gives theirs
+ * online (`guardian`, ADR 0031).
  */
 export const RecordConsentBodySchema = z.object({ method: ConsentMethodSchema });
 
