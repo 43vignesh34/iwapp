@@ -17,6 +17,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ApiError } from '../../lib/api';
 import { findDuplicates } from '../members/api';
+import { Notices } from './Notices';
 import { accountRequestsQuery, approveRequest, declineRequest, requestKeys } from './api';
 
 type Match = DuplicatesResponse['items'][number];
@@ -165,6 +166,7 @@ export function RequestsPage() {
           </Text>
         </Alert>
       )}
+      <Notices />
       {list.isPending && <Loader aria-label="Loading requests" />}
       {list.error && (
         <Alert color="red" role="alert" title="Could not load">

@@ -32,6 +32,7 @@ describe('migrations', () => {
       'app_user',
       'audit_log',
       'idempotency_key',
+      'leader_notice',
       'leadership_post',
       'membership',
       'org_unit',

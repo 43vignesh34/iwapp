@@ -21,6 +21,7 @@ import { auditRoutes } from './modules/audit/index.ts';
 import { healthRoutes } from './modules/health/index.ts';
 import { hierarchyRoutes } from './modules/hierarchy/index.ts';
 import { membersRoutes } from './modules/members/index.ts';
+import { noticesRoutes } from './modules/notices/index.ts';
 import { requestsRoutes } from './modules/requests/index.ts';
 import { usersRoutes } from './modules/users/index.ts';
 import { registerActorScope } from './plugins/actor-scope.ts';
@@ -108,6 +109,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}) {
   await app.register(membersRoutes, { prefix: API_BASE_PATH });
   await app.register(hierarchyRoutes, { prefix: API_BASE_PATH });
   await app.register(requestsRoutes, { prefix: API_BASE_PATH });
+  await app.register(noticesRoutes, { prefix: API_BASE_PATH });
   await app.register(auditRoutes, { prefix: API_BASE_PATH });
   const verifyGoogleToken =
     overrides.verifyGoogleToken ??

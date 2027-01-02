@@ -2,6 +2,7 @@ import {
   AccountRequestListResponseSchema,
   ApplicantStateSchema,
   ApproveAccountRequestResponseSchema,
+  LeaderNoticeListResponseSchema,
   type ApproveAccountRequestBody,
   type SubmitAccountRequestBody,
 } from '@iwapp/shared';
@@ -11,6 +12,7 @@ import { api } from '../../lib/api';
 export const requestKeys = {
   applicant: ['applicant'] as const,
   list: ['accountRequests'] as const,
+  notices: ['notices'] as const,
 };
 
 /** Where the person asking for access stands. Needs the cookie that a refused sign-in sets. */
@@ -48,3 +50,11 @@ export const approveRequest = (id: string, body: ApproveAccountRequestBody) =>
 
 export const declineRequest = (id: string) =>
   api(`/account-requests/${id}/decline`, { method: 'POST' });
+
+/** What this leader hasn't marked as read yet. */
+export const noticesQuery = queryOptions({
+  queryKey: requestKeys.notices,
+  queryFn: () => api('/notices', { schema: LeaderNoticeListResponseSchema }),
+});
+
+export const markNoticeRead = (id: string) => api(`/notices/${id}/read`, { method: 'POST' });

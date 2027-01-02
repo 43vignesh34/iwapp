@@ -52,7 +52,8 @@ export type Action =
   | 'user.disable'
   | 'user.grantAdmin'
   | 'accountRequest.list'
-  | 'accountRequest.answer';
+  | 'accountRequest.answer'
+  | 'notice.own';
 
 type Rule = (actor: PolicyActor, resource: Resource | undefined) => boolean;
 
@@ -112,6 +113,8 @@ const RULES: Partial<Record<Action, Rule>> = {
   'accountRequest.list': (actor) => isLeader(actor) || actor.holdsPost,
   'accountRequest.answer': (actor, resource) =>
     actor.holdsPost || (resource?.type === 'unit' && actor.scopeUnitIds.has(resource.id)),
+  // Your own notices. The queries only ever touch rows addressed to the actor.
+  'notice.own': () => true,
   // 'user.grantAdmin': no rule, so admin-only. Only an admin can make someone an admin, or
   // disable an admin's login.
 };

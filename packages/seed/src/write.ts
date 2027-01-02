@@ -2,6 +2,7 @@ import {
   accountRequest,
   appUser,
   idempotencyKey,
+  leaderNotice,
   leadershipPost,
   membership,
   orgUnit,
@@ -37,6 +38,7 @@ export async function writeSeed(db: Db, data: SeedData, options: WriteOptions = 
     if (options.reset) {
       // Children before parents, so no foreign key is ever left dangling.
       await tx.delete(accountRequest);
+      await tx.delete(leaderNotice);
       await tx.delete(userSession);
       await tx.delete(idempotencyKey);
       await tx.delete(appUser);

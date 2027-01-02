@@ -14,6 +14,7 @@ import { uniqueViolation } from '../../db-errors.ts';
 import { AppError } from '../../errors.ts';
 import { recordAudit } from '../audit/index.ts';
 import type { Actor } from '../auth/index.ts';
+import { addNotices } from '../notices/index.ts';
 import { assertAllowed, authorize } from '../policy/index.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
 import * as repo from './repo.ts';
@@ -130,7 +131,8 @@ async function assertCanLead(tx: DbOrTx, personId: string, kind: UnitKind): Prom
 
 /**
  * Makes someone a leader of a unit. A BV's leader is also its member, and a person is in one BV at
- * a time, so leading a BV means leaving the one they were in. Its leaders can't block that.
+ * a time, so leading a BV means leaving the one they were in. Its leaders can't block that, but
+ * each of them is told.
  */
 async function appoint(
   tx: DbOrTx,
@@ -142,6 +144,15 @@ async function appoint(
   const by = ctx.actor.userId;
   if (unit.kind === 'bhakti_vriksha') {
     const left = await repo.leaveOtherBv(tx, { personId, stayIn: unit.id, by });
+    if (left !== undefined) {
+      await addNotices(tx, {
+        recipientIds: (await repo.leadersOf(tx, left)).map((l) => l.personId),
+        personId,
+        fromUnitId: left,
+        toUnitId: unit.id,
+        by,
+      });
+    }
     if (!(await repo.isMemberOf(tx, personId, unit.id))) {
       await repo.addUnitMember(tx, { personId, unitId: unit.id, unitKind: unit.kind, by });
       // On the person, so it shows in their history: their BV changed.
