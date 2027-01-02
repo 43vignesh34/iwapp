@@ -18,7 +18,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useMe } from '../auth/api';
 import { membersListQuery, memberQuery } from './api';
-import { MemberProfile } from './MemberProfile';
+import { MemberProfile, type EditState } from './MemberProfile';
 import { UnitCell } from './UnitCell';
 
 function LoadError({ error }: { error: Error }) {
@@ -122,20 +122,20 @@ export function MembersPage() {
   );
 }
 
-function MemberById({ id }: { id: string }) {
+function MemberById({ id, edit }: { id: string; edit?: EditState }) {
   const member = useQuery(memberQuery(id));
   if (member.isPending) return <Loader aria-label="Loading profile" />;
   if (member.error) return <LoadError error={member.error} />;
   // What the viewer may change comes from the API (`editable`, ADR 0020): field-level rights
   // depend on who is looking at whom, which /me can't say.
-  return <MemberProfile member={member.data} />;
+  return <MemberProfile member={member.data} {...(edit ? { edit } : {})} />;
 }
 
 export function MemberPage({ id }: { id: string }) {
   return <MemberById id={id} />;
 }
 
-export function ProfilePage() {
+export function ProfilePage({ edit }: { edit: EditState }) {
   const { data: me } = useMe();
-  return me ? <MemberById id={me.person.id} /> : null;
+  return me ? <MemberById id={me.person.id} edit={edit} /> : null;
 }

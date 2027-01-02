@@ -73,9 +73,17 @@ export function birthLabel(dob: string | null, birthYear: number | null, today =
   return birthYear ? `about ${String(birthYear)}` : null;
 }
 
-export function MemberProfile({ member }: { member: MemberDetail }) {
-  const [editing, setEditing] = useState(false);
+/** Whether the edit form is open, when the page keeps that in its address (`/profile?edit=true`). */
+export interface EditState {
+  on: boolean;
+  set: (on: boolean) => void;
+}
+
+export function MemberProfile({ member, edit }: { member: MemberDetail; edit?: EditState }) {
+  const [localOn, setLocalOn] = useState(false);
   const canEdit = member.editable !== 'none';
+  const editing = canEdit && (edit ? edit.on : localOn);
+  const setEditing = edit ? edit.set : setLocalOn;
   const hid = (g: FieldGroup) => member.hidden.includes(g);
   return (
     <Stack maw={640}>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectAccessible, openMenu, signInAs, signOut } from './helpers.ts';
+import { expectAccessible, openAccountMenu, openMenu, signInAs, signOut } from './helpers.ts';
 
 test('the sign-in page loads and is accessible', async ({ page }) => {
   await page.goto('/sign-in');
@@ -12,13 +12,15 @@ test('a member signs in and sees the shell: their profile and Units', async ({ p
   await expect(page.getByRole('heading', { name: 'Member' })).toBeVisible();
   await openMenu(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(nav.getByRole('link')).toHaveText(['My profile', 'Units']);
+  await expect(nav.getByRole('link')).toHaveText(['Units']);
   await expectAccessible(page);
 });
 
 test('journey 5: a member corrects their own phone number', async ({ page }) => {
   await signInAs(page, 'Member (Dwarka BV)');
-  await page.getByRole('button', { name: 'Edit' }).click();
+  await openAccountMenu(page);
+  await expectAccessible(page);
+  await page.getByRole('menuitem', { name: 'Edit my profile' }).click();
   await page.getByLabel('Phone').fill('98765 43210');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('+919876543210')).toBeVisible(); // normalised by the API
@@ -318,7 +320,6 @@ test("a BV leader adds and removes a leader; a unit's only leader can't be disab
   await page.getByRole('button', { name: 'Remove Preacher' }).click();
   await dialog.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByRole('button', { name: 'Remove Preacher' })).toBeHidden();
-  await openMenu(page);
   await signOut(page);
 
   // H30: the test circle leader is the only leader of Circle 1.

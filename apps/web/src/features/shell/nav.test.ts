@@ -2,16 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { navItemsFor } from './nav';
 
 describe('navItemsFor', () => {
-  it('a member sees their profile and Units (ADR 0015)', () => {
-    expect(navItemsFor(['profile.view', 'units.view']).map((i) => i.label)).toEqual([
-      'My profile',
-      'Units',
-    ]);
+  it('a member sees Units, and not their profile: that is in the account menu', () => {
+    expect(navItemsFor(['profile.view', 'units.view']).map((i) => i.label)).toEqual(['Units']);
   });
 
   it('a leader also sees Members and Units', () => {
     expect(navItemsFor(['profile.view', 'members.view', 'units.view']).map((i) => i.label)).toEqual(
-      ['My profile', 'Members', 'Units'],
+      ['Members', 'Units'],
     );
   });
 
@@ -25,6 +22,6 @@ describe('navItemsFor', () => {
         'members.view',
         'profile.view',
       ]).map((i) => i.label),
-    ).toEqual(['My profile', 'Members', 'Units', 'Users', 'Audit']);
+    ).toEqual(['Members', 'Units', 'Users', 'Audit']);
   });
 });

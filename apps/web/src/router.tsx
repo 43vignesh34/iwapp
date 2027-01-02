@@ -58,7 +58,21 @@ const indexRoute = createRoute({
 const profileRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/profile',
-  component: ProfilePage,
+  // ?edit=true opens the edit form, so the account menu can link straight to it.
+  validateSearch: (search: Record<string, unknown>): { edit?: true } =>
+    search.edit === true ? { edit: true } : {},
+  component: function ProfileRouteComponent() {
+    const { edit } = profileRoute.useSearch();
+    const navigate = profileRoute.useNavigate();
+    return (
+      <ProfilePage
+        edit={{
+          on: edit === true,
+          set: (on) => void navigate({ search: on ? { edit: true } : {}, replace: true }),
+        }}
+      />
+    );
+  },
 });
 
 const privacyRoute = createRoute({
