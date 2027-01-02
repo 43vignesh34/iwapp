@@ -1,5 +1,7 @@
 import {
+  AddLeaderBodySchema,
   CreateUnitBodySchema,
+  HandoverBodySchema,
   RenameUnitBodySchema,
   UnitDetailSchema,
   UnitListResponseSchema,
@@ -11,10 +13,13 @@ import { z } from 'zod';
 import { AppError } from '../../errors.ts';
 import { etagOf, expectedVersion } from '../../if-match.ts';
 import {
+  addLeader,
   createUnit,
   getUnit,
+  handOver,
   listUnitMembers,
   listUnits,
+  removeLeader,
   renameUnit,
   type Ctx,
 } from './service.ts';
@@ -93,6 +98,74 @@ export const hierarchyRoutes: FastifyPluginCallbackZod = (app, _options, done) =
         request.params.id,
         expectedVersion(request.headers['if-match']),
         request.body.name,
+      );
+      return reply.header('etag', etagOf(unit.version)).send(unit);
+    },
+  );
+
+  app.post(
+    '/units/:id/leaders',
+    {
+      schema: {
+        tags: ['units'],
+        params: IdParams,
+        headers: IfMatch,
+        body: AddLeaderBodySchema,
+        response: { 200: UnitDetailSchema },
+      },
+    },
+    async (request, reply) => {
+      const unit = await addLeader(
+        app.db,
+        ctxOf(request),
+        request.params.id,
+        expectedVersion(request.headers['if-match']),
+        request.body.personId,
+      );
+      return reply.header('etag', etagOf(unit.version)).send(unit);
+    },
+  );
+
+  app.delete(
+    '/units/:id/leaders/:personId',
+    {
+      schema: {
+        tags: ['units'],
+        params: IdParams.extend({ personId: z.uuid() }),
+        headers: IfMatch,
+        response: { 200: UnitDetailSchema },
+      },
+    },
+    async (request, reply) => {
+      const unit = await removeLeader(
+        app.db,
+        ctxOf(request),
+        request.params.id,
+        expectedVersion(request.headers['if-match']),
+        request.params.personId,
+      );
+      return reply.header('etag', etagOf(unit.version)).send(unit);
+    },
+  );
+
+  app.post(
+    '/units/:id/handover',
+    {
+      schema: {
+        tags: ['units'],
+        params: IdParams,
+        headers: IfMatch,
+        body: HandoverBodySchema,
+        response: { 200: UnitDetailSchema },
+      },
+    },
+    async (request, reply) => {
+      const unit = await handOver(
+        app.db,
+        ctxOf(request),
+        request.params.id,
+        expectedVersion(request.headers['if-match']),
+        request.body,
       );
       return reply.header('etag', etagOf(unit.version)).send(unit);
     },

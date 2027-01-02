@@ -4,6 +4,8 @@ import {
   CreateMemberBodySchema,
   DuplicateQuerySchema,
   DuplicatesResponseSchema,
+  LeaderCandidatesQuerySchema,
+  LeaderCandidatesResponseSchema,
   MemberDetailSchema,
   MemberListQuerySchema,
   MemberListResponseSchema,
@@ -17,6 +19,7 @@ import {
   archiveMember,
   createMember,
   findDuplicates,
+  findLeaderCandidates,
   getMember,
   listMembers,
   recordConsent,
@@ -59,6 +62,18 @@ export const membersRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
       },
     },
     async (request) => findDuplicates(app.db, ctxOf(request), request.query),
+  );
+
+  app.get(
+    '/members/leader-candidates',
+    {
+      schema: {
+        tags: ['members'],
+        querystring: LeaderCandidatesQuerySchema,
+        response: { 200: LeaderCandidatesResponseSchema },
+      },
+    },
+    async (request) => findLeaderCandidates(app.db, ctxOf(request), request.query),
   );
 
   app.get(

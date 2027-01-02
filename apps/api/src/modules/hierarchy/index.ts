@@ -8,3 +8,4 @@ export {
   scopeUnitIds,
 } from './repo.ts';
 export { hierarchyRoutes } from './routes.ts';
+export { endLeaderships } from './service.ts';

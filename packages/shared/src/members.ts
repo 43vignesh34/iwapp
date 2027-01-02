@@ -196,3 +196,22 @@ export const DuplicateCandidateSchema = z.object({
 });
 export const DuplicatesResponseSchema = z.object({ items: z.array(DuplicateCandidateSchema) });
 export type DuplicatesResponse = z.infer<typeof DuplicatesResponseSchema>;
+
+/** GET /api/v1/members/leader-candidates: who may be made a leader of this kind of unit. */
+export const LeaderCandidatesQuerySchema = z.object({
+  kind: UnitKindSchema,
+  q: z.string().trim().min(2).max(100),
+});
+export type LeaderCandidatesQuery = z.infer<typeof LeaderCandidatesQuerySchema>;
+
+/** Basic details only, from any BV: leaders may choose anyone (ADR 0026). */
+export const LeaderCandidatesResponseSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      displayName: z.string(),
+      bhaktiVriksha: z.string().nullable(),
+    }),
+  ),
+});
+export type LeaderCandidatesResponse = z.infer<typeof LeaderCandidatesResponseSchema>;

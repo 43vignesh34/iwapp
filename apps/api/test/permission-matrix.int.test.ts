@@ -58,6 +58,10 @@ interface Fixtures {
   nextLeaderId: () => string;
   /** A fresh circle at version 1, one per call, for rows that change a unit. */
   nextCircleId: () => string;
+  /** An extra leader of Dwarka, a different one each call: to remove or hand over from. */
+  nextDwarkaLeaderId: () => string;
+  /** The unit's current version, for If-Match. */
+  unitVersion: (unitId: string) => Promise<number>;
   /** The person's current version, for If-Match (it changes as rows succeed). */
   versionOf: (personId: string) => Promise<number>;
 }
@@ -291,6 +295,37 @@ export const MATRIX: MatrixRow[] = [
   },
   {
     method: 'GET',
+    route: '/api/v1/members/leader-candidates',
+    url: () => '/api/v1/members/leader-candidates?kind=sector&q=Leader',
+    // Whoever may appoint leaders. Names and BVs only, from any BV (ADR 0026).
+    expect: { ...ALL_SIGNED_IN(200), member: 403 },
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/units/{id}/leaders',
+    url: (fx) => `/api/v1/units/${fx.dwarkaUnitId}/leaders`,
+    body: (fx) => ({ personId: fx.nextLeaderId() }),
+    headers: async (fx) => ({ 'if-match': `"${String(await fx.unitVersion(fx.dwarkaUnitId))}"` }),
+    // Dwarka's own leader too (ADR 0026).
+    expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
+  },
+  {
+    method: 'DELETE',
+    route: '/api/v1/units/{id}/leaders/{personId}',
+    url: (fx) => `/api/v1/units/${fx.dwarkaUnitId}/leaders/${fx.nextDwarkaLeaderId()}`,
+    headers: async (fx) => ({ 'if-match': `"${String(await fx.unitVersion(fx.dwarkaUnitId))}"` }),
+    expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/units/{id}/handover',
+    url: (fx) => `/api/v1/units/${fx.dwarkaUnitId}/handover`,
+    body: (fx) => ({ fromPersonId: fx.nextDwarkaLeaderId(), toPersonId: fx.nextLeaderId() }),
+    headers: async (fx) => ({ 'if-match': `"${String(await fx.unitVersion(fx.dwarkaUnitId))}"` }),
+    expect: MANAGERS(200),
+  },
+  {
+    method: 'GET',
     route: '/api/v1/units/{id}/members',
     url: (fx) => `/api/v1/units/${fx.dwarkaUnitId}/members`,
     // Everyone signed in, even a leader of another BV: basic details only (ADR 0015).
@@ -441,6 +476,14 @@ beforeAll(async () => {
       }),
     );
   }
+  const dwarkaLeaderIds: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    const { personId } = await newPerson(ctx.database, { bv: dwarka.id });
+    await ctx.database.db
+      .insert(membership)
+      .values({ personId, unitId: dwarka.id, unitKind: 'bhakti_vriksha', role: 'leader' });
+    dwarkaLeaderIds.push(personId);
+  }
   let next = 0;
   const nextLogin = { invited: 0, disabled: 0 };
   fx = {
@@ -448,6 +491,14 @@ beforeAll(async () => {
     nextDwarkaPersonToArchive: (status) => toArchive[status][nextToArchive[status]++] ?? '',
     nextDwarkaLogin: (status) => logins[status][nextLogin[status]++] ?? '',
     nextLeaderId: () => leaderIds.pop() ?? '',
+    nextDwarkaLeaderId: () => dwarkaLeaderIds.pop() ?? '',
+    unitVersion: async (unitId) => {
+      const [row] = await ctx.database.db
+        .select({ v: orgUnit.version })
+        .from(orgUnit)
+        .where(eq(orgUnit.id, unitId));
+      return row?.v ?? 0;
+    },
     nextCircleId: () => circleIds.pop() ?? '',
     dwarkaMemberId: member?.personId ?? '',
     dwarkaUnitId: dwarka.id,

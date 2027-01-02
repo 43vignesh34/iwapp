@@ -402,3 +402,31 @@ export async function addLeader(
     updatedBy: values.by,
   });
 }
+
+/** Ends someone's leadership of a unit. They stay its member. False if they weren't a leader. */
+export async function endLeader(
+  tx: DbOrTx,
+  values: { personId: string; unitId: string; reason: string; by: string },
+): Promise<boolean> {
+  const rows = await tx
+    .update(membership)
+    .set(ended(values.by, values.reason))
+    .where(and(activeIn(values.unitId, 'leader'), eq(membership.personId, values.personId)))
+    .returning({ id: membership.id });
+  return rows.length > 0;
+}
+
+/** The units a person leads right now. */
+export async function unitsLedBy(db: DbOrTx, personId: string) {
+  return db
+    .select({ id: orgUnit.id, name: orgUnit.name, version: orgUnit.version })
+    .from(membership)
+    .innerJoin(orgUnit, eq(orgUnit.id, membership.unitId))
+    .where(
+      and(
+        eq(membership.personId, personId),
+        eq(membership.role, 'leader'),
+        isNull(membership.endDate),
+      ),
+    );
+}

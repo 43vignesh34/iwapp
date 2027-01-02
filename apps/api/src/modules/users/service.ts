@@ -4,7 +4,7 @@ import { uniqueViolation } from '../../db-errors.ts';
 import { AppError } from '../../errors.ts';
 import { recordAudit } from '../audit/index.ts';
 import { revokeAllForUser, type Actor } from '../auth/index.ts';
-import { activeUnitIdsOf } from '../hierarchy/index.ts';
+import { activeUnitIdsOf, endLeaderships } from '../hierarchy/index.ts';
 import { decodeCursor, encodeCursor } from '../members/index.ts';
 import { assertAllowed, type PersonResource } from '../policy/index.ts';
 import { classifySearch } from '../members/index.ts';
@@ -122,8 +122,9 @@ export async function inviteUser(db: Db, ctx: Ctx, body: InviteUserBody): Promis
 
 /**
  * Switches a login off or on again (ADR 0018). Same scope as adding one; an admin's login needs
- * an admin; nobody changes their own. Disabling also signs the user out everywhere. The status,
- * the session revocation and the audit row commit together or not at all.
+ * an admin; nobody changes their own. Disabling also signs the user out everywhere, and ends what
+ * they lead; a unit's only leader can't be disabled (ADR 0026). It all commits together or not at
+ * all.
  */
 async function changeStatus(
   db: Db,
@@ -150,6 +151,8 @@ async function changeStatus(
     if (to === 'enable' && before.status !== 'disabled') {
       throw new AppError('conflict', 'USER_NOT_DISABLED', 'This login is not disabled.');
     }
+
+    if (to === 'disable') await endLeaderships(tx, ctx, before.personId);
 
     const status = to === 'disable' ? 'disabled' : before.hasSignedIn ? 'active' : 'invited';
     // The WHERE version check makes two simultaneous clicks give one 200 and one 412.
