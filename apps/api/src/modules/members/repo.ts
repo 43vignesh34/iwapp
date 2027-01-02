@@ -383,12 +383,15 @@ export async function insertConsent(
     noticeVersion: string;
     method: 'self' | 'paper' | 'leader';
     by: string;
+    /** When they agreed, if that was before now. */
+    grantedAt?: Date;
   },
 ) {
   await db.insert(personConsent).values({
     personId: values.personId,
     noticeVersion: values.noticeVersion,
     method: values.method,
+    grantedAt: values.grantedAt,
     recordedBy: values.by,
     createdBy: values.by,
     updatedBy: values.by,

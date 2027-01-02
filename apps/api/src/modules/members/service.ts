@@ -50,7 +50,7 @@ export async function listMembers(
   };
 }
 
-async function loadPersonResource(db: Db, id: string) {
+async function loadPersonResource(db: DbOrTx, id: string) {
   const row = await repo.findPerson(db, id);
   if (!row) throw new AppError('not_found', 'MEMBER_NOT_FOUND', 'No such member.');
   const resource: PersonResource = { type: 'person', id, unitIds: await activeUnitIdsOf(db, id) };
@@ -308,36 +308,78 @@ export async function createMember(
   assertAllowed(ctx.actor, 'member.create', resource);
   const changes = toPersonChanges(body, { dob: null, birthYear: null });
 
-  const row = await db.transaction(async (tx) => {
-    const created = await repo.insertPerson(
-      tx,
-      {
-        ...changes,
-        legalName: body.legalName,
-        displayName: body.displayName,
-        locality: body.locality,
-      },
-      ctx.actor.userId,
-    );
-    if (unit) {
-      await addUnitMember(tx, {
-        personId: created.id,
-        unitId: unit.id,
-        unitKind: unit.kind,
-        by: ctx.actor.userId,
-      });
-    }
-    await recordAudit(tx, {
-      actorId: ctx.actor.userId,
-      action: 'member.create',
-      entity: 'person',
-      entityId: created.id,
-      changes: diffFields({}, { ...changes, ...(unit ? { unitId: unit.id } : {}) }),
-      requestId: ctx.requestId,
-    });
-    return created;
-  });
+  const { legalName, displayName, locality } = body;
+  const row = await db.transaction((tx) =>
+    addPerson(tx, ctx, { ...changes, legalName, displayName, locality }, unit),
+  );
   return toDetail(db, ctx, row, { ...resource, id: row.id });
+}
+
+/**
+ * Adds the person, their BV membership and the audit row. No permission check: the caller has
+ * decided that this actor may (adding a member above, or approving an account request, ADR 0025).
+ */
+export async function addPerson(
+  tx: DbOrTx,
+  ctx: Ctx,
+  values: Parameters<typeof repo.insertPerson>[1],
+  unit: { id: string; kind: 'circle' | 'sector' | 'bhakti_vriksha' } | undefined,
+) {
+  const by = ctx.actor.userId;
+  const created = await repo.insertPerson(tx, values, by);
+  if (unit) {
+    await addUnitMember(tx, { personId: created.id, unitId: unit.id, unitKind: unit.kind, by });
+  }
+  await recordAudit(tx, {
+    actorId: by,
+    action: 'member.create',
+    entity: 'person',
+    entityId: created.id,
+    changes: diffFields({}, { ...values, ...(unit ? { unitId: unit.id } : {}) }),
+    requestId: ctx.requestId,
+  });
+  return created;
+}
+
+/**
+ * Refuses a member who can't be given a login from an account request: one this actor can't open
+ * (ADR 0022), or an archived one.
+ */
+export async function assertLinkable(tx: DbOrTx, ctx: Ctx, personId: string): Promise<void> {
+  const { row, resource } = await loadPersonResource(tx, personId);
+  assertAllowed(ctx.actor, 'member.read', resource);
+  if (row.status === 'archived') {
+    throw new AppError(
+      'conflict',
+      'MEMBER_ARCHIVED',
+      'This member is archived: unarchive them first.',
+    );
+  }
+}
+
+/**
+ * Records the agreement someone gave with their account request as their own consent (ADR 0025).
+ * Skipped if they already have one in force, or may be under 18: a guardian consents for them.
+ */
+export async function recordRequestConsent(
+  tx: DbOrTx,
+  ctx: Ctx,
+  given: { personId: string; noticeVersion: string; agreedAt: Date; userId: string },
+): Promise<void> {
+  const { personId, noticeVersion, agreedAt, userId } = given;
+  const { row } = await loadPersonResource(tx, personId);
+  if (isMinor(row.dob, row.birthYear, today())) return;
+  if ((await repo.consentOf(tx, personId)).status === 'given') return;
+  await repo.insertConsent(tx, {
+    personId,
+    noticeVersion,
+    method: 'self',
+    by: userId,
+    grantedAt: agreedAt,
+  });
+  await auditPrivacy(tx, ctx, personId, 'consent.give', {
+    consent: { old: null, new: { method: 'self', noticeVersion } },
+  });
 }
 
 /**

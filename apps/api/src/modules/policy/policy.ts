@@ -50,7 +50,9 @@ export type Action =
   | 'user.invite'
   | 'user.view'
   | 'user.disable'
-  | 'user.grantAdmin';
+  | 'user.grantAdmin'
+  | 'accountRequest.list'
+  | 'accountRequest.answer';
 
 type Rule = (actor: PolicyActor, resource: Resource | undefined) => boolean;
 
@@ -105,6 +107,11 @@ const RULES: Partial<Record<Action, Rule>> = {
   // live in the service, because they need the login itself: an admin's login also needs
   // user.grantAdmin, and nobody (admins included) may disable their own.
   'user.disable': (actor, resource) => inScope(actor, resource),
+  // Account requests (ADR 0025): a leader answers those for a BV in their scope. The two posts
+  // answer any, including those with no BV, which leaders never see. Admins too, as always.
+  'accountRequest.list': (actor) => isLeader(actor) || actor.holdsPost,
+  'accountRequest.answer': (actor, resource) =>
+    actor.holdsPost || (resource?.type === 'unit' && actor.scopeUnitIds.has(resource.id)),
   // 'user.grantAdmin': no rule, so admin-only. Only an admin can make someone an admin, or
   // disable an admin's login.
 };
@@ -125,6 +132,7 @@ export function capabilitiesFor(actor: PolicyActor): Capability[] {
   if (authorize(actor, 'user.grantAdmin')) caps.push('users.grantAdmin');
   // Leaders add members too (into their units); admins anywhere (ADR 0021).
   if (actor.isAdmin || isLeader(actor)) caps.push('members.create');
+  if (authorize(actor, 'accountRequest.list')) caps.push('requests.answer');
   if (authorize(actor, 'audit.list')) caps.push('audit.view');
   return caps;
 }

@@ -66,3 +66,37 @@ export function safeEqual(a: string, b: string): boolean {
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
 }
+
+export const APPLICANT_TTL_SECONDS = 30 * 60; // long enough to read the notice and fill the form
+
+/** A different audience, so this can never pass as an access token, nor the other way round. */
+const APPLICANT_AUDIENCE = 'iwapp-applicant';
+
+/** Proof that Google confirmed this email, for someone who has no login (ADR 0028). */
+export async function signApplicantToken(key: Uint8Array, email: string): Promise<string> {
+  return new SignJWT({ email })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer(ISSUER)
+    .setAudience(APPLICANT_AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime(`${String(APPLICANT_TTL_SECONDS)}s`)
+    .sign(key);
+}
+
+/** The confirmed email, or null if the token is missing, forged, expired or not an applicant's. */
+export async function verifyApplicantToken(
+  key: Uint8Array,
+  token: string | undefined,
+): Promise<string | null> {
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, key, {
+      issuer: ISSUER,
+      audience: APPLICANT_AUDIENCE,
+      algorithms: ['HS256'],
+    });
+    return typeof payload.email === 'string' ? payload.email : null;
+  } catch {
+    return null;
+  }
+}

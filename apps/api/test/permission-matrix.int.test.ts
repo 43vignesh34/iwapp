@@ -11,7 +11,7 @@
  *   postHolder        preacher@       the Supervising Preacher (ADR 0013): a leader over the whole tree
  *   admin             admin@
  */
-import { appUser, membership, orgUnit, person, personConsent } from '@iwapp/db';
+import { accountRequest, appUser, membership, orgUnit, person, personConsent } from '@iwapp/db';
 import { TEST_USERS } from '@iwapp/seed';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -62,6 +62,8 @@ interface Fixtures {
   nextCircleId: () => string;
   /** An extra leader of Dwarka, a different one each call: to remove or hand over from. */
   nextDwarkaLeaderId: () => string;
+  /** An open account request for Dwarka, a different one each call. */
+  nextRequestId: () => string;
   /** The unit's current version, for If-Match. */
   unitVersion: (unitId: string) => Promise<number>;
   /** The person's current version, for If-Match (it changes as rows succeed). */
@@ -343,6 +345,34 @@ export const MATRIX: MatrixRow[] = [
     headers: () => Promise.resolve({ 'if-match': '"1"' }),
     expect: MANAGERS(200),
   },
+  // For someone without a login, known only by the applicant cookie. No session opens these, not
+  // even an admin's; requests.int.test.ts covers them with the cookie.
+  ...(['GET', 'POST', 'DELETE'] as const).map((method): MatrixRow => ({
+    method,
+    route: '/api/v1/account-request',
+    url: () => '/api/v1/account-request',
+    expect: ALL_SIGNED_IN(401),
+  })),
+  {
+    method: 'GET',
+    route: '/api/v1/account-requests',
+    url: () => '/api/v1/account-requests',
+    // Out-of-scope leaders get their own list (ADR 0025).
+    expect: { ...ALL_SIGNED_IN(200), member: 403 },
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/account-requests/{id}/approve',
+    url: (fx) => `/api/v1/account-requests/${fx.nextRequestId()}/approve`,
+    body: () => ({}),
+    expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/account-requests/{id}/decline',
+    url: (fx) => `/api/v1/account-requests/${fx.nextRequestId()}/decline`,
+    expect: { ...ALL_SIGNED_IN(204), member: 403, leaderOutOfScope: 403 },
+  },
   {
     method: 'GET',
     route: '/api/v1/units/{id}/members',
@@ -503,6 +533,20 @@ beforeAll(async () => {
       .values({ personId, unitId: dwarka.id, unitKind: 'bhakti_vriksha', role: 'leader' });
     dwarkaLeaderIds.push(personId);
   }
+  const requestIds = (
+    await ctx.database.db
+      .insert(accountRequest)
+      .values(
+        Array.from({ length: 12 }, (_, i) => ({
+          email: `applicant-${String(i)}@example.com`,
+          name: `Applicant ${String(i)}`,
+          locality: 'Hoodi',
+          unitId: dwarka.id,
+          noticeVersion: 'test',
+        })),
+      )
+      .returning({ id: accountRequest.id })
+  ).map((r) => r.id);
   let next = 0;
   const nextLogin = { invited: 0, disabled: 0 };
   fx = {
@@ -511,6 +555,7 @@ beforeAll(async () => {
     nextDwarkaLogin: (status) => logins[status][nextLogin[status]++] ?? '',
     nextLeaderId: () => leaderIds.pop() ?? '',
     nextDwarkaLeaderId: () => dwarkaLeaderIds.pop() ?? '',
+    nextRequestId: () => requestIds.pop() ?? '',
     unitVersion: async (unitId) => {
       const [row] = await ctx.database.db
         .select({ v: orgUnit.version })

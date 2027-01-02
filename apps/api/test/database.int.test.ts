@@ -23,11 +23,12 @@ async function pgErrorCode(query: Promise<unknown>): Promise<string | undefined>
 }
 
 describe('migrations', () => {
-  it('create the M0 tables, plus leadership_post (ADR 0013) idempotency_key (ADR 0019) and consent/visibility (ADR 0023)', async () => {
+  it('create the M0 tables, plus leadership_post (ADR 0013) idempotency_key (ADR 0019), consent/visibility (ADR 0023) and account_request (ADR 0028)', async () => {
     const rows = await database.db.execute<{ tablename: string }>(
       sql`select tablename from pg_tables where schemaname = 'public' order by tablename`,
     );
     expect(rows.rows.map((r) => r.tablename)).toEqual([
+      'account_request',
       'app_user',
       'audit_log',
       'idempotency_key',

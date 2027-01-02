@@ -2,7 +2,7 @@ import type {} from '@fastify/rate-limit'; // adds the `rateLimit` route option'
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../errors.ts';
-import { setSessionCookies } from './cookies.ts';
+import { offerAccessRequest, setSessionCookies } from './cookies.ts';
 import type { GoogleVerifier } from './google.ts';
 import { signInWithGoogle } from './service.ts';
 
@@ -41,7 +41,10 @@ export const googleRoutes: FastifyPluginCallbackZod<GoogleRouteOptions> = (app, 
         app.db,
         { key: options.key, requestId: request.id },
         identity,
-      );
+      ).catch(async (error: unknown) => {
+        await offerAccessRequest(reply, options.key, identity.email, error);
+        throw error;
+      });
       setSessionCookies(reply, session);
       return reply.code(204).send(null);
     },
