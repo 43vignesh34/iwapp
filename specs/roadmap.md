@@ -94,7 +94,7 @@ Status legend:
 | Leadership posts (Program Director, Supervising Preacher) | ◐ | **Built:** PR #2 (merged 2026-12-20), `leadership_post`, migration 0004; post holders' scope is every unit, so they see and edit every member (ADR 0015). Test account `preacher@iwapp.test`. **Missing:** posts on screen (Units page, Unit column), assigning or handing over a post, and a holder on staging (reseed or insert) |
 | Leader required, enforced at commit | ✅ | PR #3 (merged 2026-12-20), ADR 0016, migration 0005: three deferred constraint triggers. **Not covered** (ADR 0016): a post never filled isn't flagged; the go-live checklist must fill both |
 | Leader scopes (recursive CTE, per request) | ✅ | `hierarchy/repo.ts`, `plugins/actor-scope.ts` |
-| Hierarchy API: `/units` tree with counts, create a unit with its leader, rename, move, archive, **handover** (journeys 1, 7) | ◐ | **Built (ADR 0015):** read-only `GET /units`, open to every signed-in user, flat with parent, leader and roll-up member count. **Specified, not built (ADR 0026):** create with leader, rename, move, archive, handover, several leaders per unit |
+| Hierarchy API: `/units` tree with counts, create a unit with its leader, rename, move, archive, **handover** (journeys 1, 7) | 🔍 | On `main` (ADR 0015): read-only `GET /units`, open to every signed-in user, flat with parent, leaders and roll-up member count. **In review (ADR 0026), PRs #39 to #42 and the screens PR:** create with leader, rename, move a BV, archive, handover, several leaders per unit. **Left out:** unarchive, moving a sector, appointing the two posts |
 | `/units/{id}/members?depth=all` | ◐ | **Built (ADR 0015):** direct members, basic details (display name, role), open to every signed-in user, cursor-paginated. **Missing:** `depth=all` |
 | Groups: `grp` table, `membership.group_id`, owner and co-owners, roles | ⬜ | Expand migration (ADR 0006 #1) |
 | Memberships with history: join/leave, end dates, `/members/{id}/memberships` | ◐ | Table has history columns; no API |
@@ -171,7 +171,7 @@ Status legend:
 | **B5** | Audit view (`GET /audit`, screen). **Progress:** ✅ done (B5 PR) | M1 | — |
 | **B6** | Faro in the web app. **Progress:** ✅ done (B6 PR); needs `FARO_URL` set to send data | M1 (ADR 0006) | — |
 | — | **M1 complete** | | |
-| **C1** | Hierarchy API: units tree, create with leader, handover, rename, move, archive (journeys 1, 7). **Progress:** read-only `GET /units` and `/units/{id}/members` built early (PR #10, ADR 0015); the leader rule it relies on is on `main` (PR #3). The rest is specified: `specs/features/manage-hierarchy.md`, ADR 0026. Left out: unarchive, moving a sector, the two posts | M2 | A0 |
+| **C1** | Hierarchy API: units tree, create with leader, handover, rename, move, archive (journeys 1, 7). **In review:** PRs #39 to #42 and the screens PR (`specs/features/manage-hierarchy.md`, ADR 0026). The notice to a BV whose member is promoted waits for the Requests page (C6). Left out: unarchive, moving a sector, the two posts | M2 | A0 |
 | **C2** | Hierarchy explorer screen. **Progress:** Units screen built early (PR #10); posts at the top and drill-down still to do | M2 | C1 |
 | **C3** | Groups + group memberships with history | M2 | C1 |
 | **C4** | Family links + family panel; complete journey 4 | M2 | B3 |

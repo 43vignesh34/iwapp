@@ -3,13 +3,8 @@ import { Alert, Anchor, Button, Loader, Stack, Table, Text, Title } from '@manti
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { unitMembersQuery } from './api';
-import { LEADER_TITLE } from './titles';
-
-const KIND_LABEL: Record<UnitKind, string> = {
-  circle: 'Circle',
-  sector: 'Sector',
-  bhakti_vriksha: 'Bhakti Vriksha',
-};
+import { KIND_LABEL, LEADER_TITLE } from './titles';
+import { UnitManager } from './UnitManager';
 
 function roleLabel(kind: UnitKind, role: UnitMember['role']): string {
   return role === 'leader' ? LEADER_TITLE[kind] : 'Member';
@@ -49,6 +44,7 @@ export function UnitMembersPage({ id }: { id: string }) {
               {unit.parentName ? ` in ${unit.parentName}` : ''} · {unit.memberCount} members
             </Text>
           </div>
+          <UnitManager id={unit.id} />
           {members.length === 0 ? (
             <Text c="dimmed">No one is in this unit directly.</Text>
           ) : (

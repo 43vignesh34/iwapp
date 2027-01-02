@@ -50,11 +50,13 @@ export const theme = createTheme({
  *   (brand.module.css); cards (Paper) keep Mantine's white body colour so they stand out.
  * - Mantine's default "dimmed" text (gray.6, #868e96) is 3.3:1 on white, below WCAG AA's 4.5:1.
  *   Use gray.7 (#495057, ~8:1) in light mode instead. Found by the axe check in e2e.
+ * - The default field error text (red.6, #fa5252) is 3.1:1 on the cream page: red.9 instead.
  */
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: { '--iw-page-bg': '#fdf8f3' },
   light: {
     '--mantine-color-dimmed': 'var(--mantine-color-gray-7)',
+    '--mantine-color-error': 'var(--mantine-color-red-9)',
   },
   dark: {},
 });

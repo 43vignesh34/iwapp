@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible, openMenu, signInAs, signOut } from './helpers.ts';
 
 test('the sign-in page loads and is accessible', async ({ page }) => {
@@ -226,4 +226,109 @@ test('an admin reads the audit log: who changed what (M1 B5)', async ({ page }) 
   // Earlier journeys in this run changed profiles, so the log isn't empty.
   await expect(page.getByRole('row').nth(1)).toBeVisible();
   await expectAccessible(page);
+});
+
+/** Types a full name into a leader picker and takes the match. */
+async function pickLeader(page: Page, label: string | RegExp, legalName: string) {
+  await page.getByRole('combobox', { name: label }).fill(legalName);
+  // Inside the picker's own list: a plain dropdown on the page has options too.
+  await page.getByRole('listbox', { name: label }).getByRole('option').first().click();
+}
+
+test('journeys 1 and 7: an admin builds a circle, hands over, moves a BV and archives it all (ADR 0026)', async ({
+  page,
+}) => {
+  await signInAs(page, 'Admin');
+  const addUnit = async (kind: string, name: string, leader: string, parent?: [string, string]) => {
+    await page.goto('/units');
+    await page.getByRole('link', { name: 'Add unit' }).click();
+    await page.getByLabel('Kind').selectOption(kind);
+    await page.getByRole('textbox', { name: 'Name' }).fill(name);
+    if (parent) await page.getByLabel(parent[0], { exact: true }).selectOption(parent[1]);
+    await pickLeader(page, /Servant/, leader);
+    await page.getByRole('button', { name: 'Add unit' }).click();
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  };
+
+  // H2: a unit can't be added without a leader.
+  await page.goto('/units/new');
+  await page.getByLabel('Kind').selectOption('Circle');
+  await page.getByRole('textbox', { name: 'Name' }).fill('No leader');
+  await page.getByRole('button', { name: 'Add unit' }).click();
+  await expect(page.getByText('Choose a leader')).toBeVisible();
+  await expectAccessible(page);
+
+  await addUnit('Circle', 'E2E circle', 'Test BV Leader');
+  await addUnit('Sector', 'E2E sector', 'Test Other Leader', ['Circle', 'E2E circle']);
+  const sectorUrl = page.url();
+
+  // H17: hand over the sector. H28: its only leader can't simply be removed.
+  await expect(page.getByText(/A unit always has a leader/)).toBeVisible();
+  await page.getByRole('button', { name: /^Hand over from/ }).click();
+  const dialog = page.getByRole('dialog');
+  await pickLeader(page, 'New leader', 'Test Supervising Preacher');
+  await expect(dialog).toHaveCSS('opacity', '1');
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Hand over' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Hand over from Preacher' })).toBeVisible();
+
+  // H12: moving the sector's only BV away asks about the sector. Keep it.
+  await addUnit('Bhakti Vriksha', 'E2E BV', 'Test Supervising Preacher', ['Sector', 'E2E sector']);
+  const move = async (to: string) => {
+    await page.getByRole('button', { name: 'Move' }).click();
+    await dialog.getByLabel('New sector').selectOption(to);
+    await dialog.getByRole('button', { name: 'Move' }).click();
+  };
+  await move('Sector 1.1');
+  await expect(dialog.getByText(/This leaves E2E sector with no Bhakti Vrikshas/)).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Keep it' }).click();
+  await expect(page.getByText(/Bhakti Vriksha in Sector 1\.1/)).toBeVisible();
+  await move('E2E sector'); // Sector 1.1 has others, so no question
+  await expect(page.getByText(/Bhakti Vriksha in E2E sector/)).toBeVisible();
+
+  // H35, H14: archiving the sector takes its BV along, and asks about the circle.
+  await page.goto(sectorUrl);
+  await page.getByRole('button', { name: 'Archive' }).click();
+  await dialog.getByRole('button', { name: 'Archive' }).click();
+  await expect(dialog.getByText(/This leaves E2E circle with no sectors/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Archive it' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Units' })).toBeVisible();
+  // Everything this test made is gone again, so the other journeys see the seeded tree.
+  await expect(page.getByRole('rowheader')).toHaveCount(3);
+  await page.getByRole('tab', { name: /Bhakti Vrikshas/ }).click();
+  await expect(page.getByRole('rowheader')).toHaveCount(36);
+});
+
+test("a BV leader adds and removes a leader; a unit's only leader can't be disabled (ADR 0026)", async ({
+  page,
+}) => {
+  await signInAs(page, 'BV leader (Dwarka)');
+  await page.goto('/units');
+  await page.getByRole('tab', { name: /Bhakti Vrikshas/ }).click();
+  await page.getByRole('link', { name: 'Dwarka Bhakti Vriksha' }).click();
+  await page.getByRole('button', { name: 'Add leader' }).click();
+  const dialog = page.getByRole('dialog');
+  await pickLeader(page, 'Leader', 'Test Supervising Preacher');
+  await dialog.getByRole('button', { name: 'Add leader' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Rename' })).toHaveCount(0); // leaders only
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Remove Preacher' }).click();
+  await dialog.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByRole('button', { name: 'Remove Preacher' })).toBeHidden();
+  await openMenu(page);
+  await signOut(page);
+
+  // H30: the test circle leader is the only leader of Circle 1.
+  await signInAs(page, 'Admin');
+  await page.goto('/admin/users');
+  await page.getByLabel('Search').fill('Test Circle Leader');
+  const row = page.getByRole('row').filter({ hasText: 'circle-leader@iwapp.test' });
+  await row.getByRole('link').click();
+  await page.getByRole('button', { name: 'Disable' }).click();
+  await dialog.getByRole('button', { name: 'Disable' }).click();
+  await expect(page.getByRole('alert')).toContainText('the only leader of Circle 1');
+  await expect(page.getByText('active', { exact: true })).toBeVisible();
 });
