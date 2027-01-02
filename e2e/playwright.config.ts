@@ -1,6 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const E2E_DATABASE_URL = 'postgres://iwapp:iwapp@localhost:5433/iwapp_e2e';
+/**
+ * Not 4000: `pnpm dev` uses that, with your development database. Both servers below are always
+ * started fresh (never reused), so the tests only ever write to iwapp_e2e.
+ */
+const API_PORT = '4010';
 
 /**
  * End-to-end tests (spec §10): a real browser against the real API and a production web build.
@@ -30,12 +35,12 @@ export default defineConfig({
     {
       command: 'node src/server.ts',
       cwd: '../apps/api',
-      url: 'http://127.0.0.1:4000/readyz',
-      reuseExistingServer: !process.env.CI,
+      url: `http://127.0.0.1:${API_PORT}/readyz`,
+      reuseExistingServer: false,
       env: {
         NODE_ENV: 'test',
         LOG_LEVEL: 'warn',
-        PORT: '4000',
+        PORT: API_PORT,
         DATABASE_URL: E2E_DATABASE_URL,
         AUTH_TEST_MODE: 'true',
       },
@@ -45,8 +50,8 @@ export default defineConfig({
       command: 'pnpm exec vite build && pnpm exec vite preview --port 4173 --strictPort',
       cwd: '../apps/web',
       url: 'http://localhost:4173',
-      reuseExistingServer: !process.env.CI,
-      env: { VITE_TEST_SIGN_IN: 'true' },
+      reuseExistingServer: false,
+      env: { VITE_TEST_SIGN_IN: 'true', API_PROXY_TARGET: `http://127.0.0.1:${API_PORT}` },
     },
   ],
 });
