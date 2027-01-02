@@ -1,5 +1,6 @@
-import { AppShell, Box, Burger, Group, NavLink, Text } from '@mantine/core';
+import { AppShell, Badge, Box, Burger, Group, NavLink, Text, VisuallyHidden } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { brand } from '../../brand/brand';
 import { useMe } from '../auth/api';
@@ -7,6 +8,7 @@ import { BrandFooter } from '../brand/BrandFooter';
 import { BrandLogo } from '../brand/BrandLogo';
 import { MantraStrip } from '../brand/MantraStrip';
 import classes from '../brand/brand.module.css';
+import { accountRequestsQuery } from '../requests/api';
 import { AccountMenu } from './AccountMenu';
 import { navItemsFor } from './nav';
 
@@ -21,6 +23,11 @@ export function AppLayout() {
   const [opened, { toggle, close }] = useDisclosure();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const items = navItemsFor(me?.capabilities ?? []);
+  const requests = useInfiniteQuery({
+    ...accountRequestsQuery,
+    enabled: me?.capabilities.includes('requests.answer') === true,
+  });
+  const waiting = requests.data?.pages[0]?.total ?? 0;
 
   return (
     <AppShell
@@ -60,6 +67,14 @@ export function AppLayout() {
             component={Link}
             to={item.to}
             label={item.label}
+            rightSection={
+              item.to === '/requests' && waiting > 0 ? (
+                <Badge size="sm">
+                  {waiting}
+                  <VisuallyHidden> waiting</VisuallyHidden>
+                </Badge>
+              ) : undefined
+            }
             active={pathname.startsWith(item.to)}
             onClick={close}
           />
