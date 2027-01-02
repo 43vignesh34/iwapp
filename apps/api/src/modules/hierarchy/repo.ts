@@ -1,5 +1,5 @@
-import { membership, type DbOrTx } from '@iwapp/db';
-import { sql } from 'drizzle-orm';
+import { appUser, membership, orgUnit, person, type DbOrTx } from '@iwapp/db';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 
 /**
  * Every unit a person leads (as one of its leaders), plus every unit below those, at any depth.
@@ -227,4 +227,178 @@ export async function leadsAnything(db: DbOrTx, personId: string): Promise<boole
     ) AS leads
   `);
   return result.rows[0]?.leads === true;
+}
+
+/** Does this person hold a leadership post (Program Director, Supervising Preacher) right now? */
+export async function holdsPost(db: DbOrTx, personId: string): Promise<boolean> {
+  const result = await db.execute<{ holds: boolean }>(sql`
+    SELECT EXISTS (
+      SELECT 1 FROM leadership_post WHERE person_id = ${personId}::uuid AND end_date IS NULL
+    ) AS holds
+  `);
+  return result.rows[0]?.holds === true;
+}
+
+/**
+ * Makes changes to the hierarchy run one at a time, until the end of this transaction. Most of
+ * them touch several rows that depend on each other ("is this sector now empty?", "is this the
+ * only leader?"), and two at once could each act on what the other is about to change. They are
+ * rare, so waiting a few milliseconds costs nothing. Call it first, before reading anything.
+ */
+export async function lockHierarchy(tx: DbOrTx): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('iwapp.hierarchy'))`);
+}
+
+export type UnitRecord = NonNullable<Awaited<ReturnType<typeof findActiveUnit>>>;
+
+/** The unit's own row, if it is active. */
+export async function findActiveUnit(db: DbOrTx, unitId: string) {
+  const [row] = await db
+    .select({
+      id: orgUnit.id,
+      kind: orgUnit.kind,
+      name: orgUnit.name,
+      parentId: orgUnit.parentId,
+      version: orgUnit.version,
+    })
+    .from(orgUnit)
+    .where(and(eq(orgUnit.id, unitId), eq(orgUnit.active, true)))
+    .limit(1);
+  return row;
+}
+
+/** A unit's leaders, by name. Basic details only, like listUnitMembers. */
+export async function leadersOf(db: DbOrTx, unitId: string) {
+  return db
+    .select({ personId: person.id, displayName: person.displayName })
+    .from(membership)
+    .innerJoin(person, eq(person.id, membership.personId))
+    .where(activeIn(unitId, 'leader'))
+    .orderBy(asc(person.displayName), asc(person.id));
+}
+
+const activeIn = (unitId: string, role: 'leader' | 'member') =>
+  and(eq(membership.unitId, unitId), eq(membership.role, role), isNull(membership.endDate));
+
+export async function insertUnit(
+  tx: DbOrTx,
+  values: {
+    kind: UnitRow['kind'];
+    name: string;
+    parent: { id: string; kind: UnitRow['kind'] } | undefined;
+    by: string;
+  },
+) {
+  const [row] = await tx
+    .insert(orgUnit)
+    .values({
+      kind: values.kind,
+      name: values.name,
+      parentId: values.parent?.id,
+      parentKind: values.parent?.kind,
+      createdBy: values.by,
+      updatedBy: values.by,
+    })
+    .returning({ id: orgUnit.id });
+  if (!row) throw new Error('insert returned no row');
+  return row;
+}
+
+/** Optimistic locking: changes the unit only if it's still at the version the client read. */
+export async function updateUnitIfVersion(
+  tx: DbOrTx,
+  unitId: string,
+  expectedVersion: number,
+  changes: Partial<Pick<typeof orgUnit.$inferInsert, 'name' | 'parentId' | 'active'>>,
+  by: string,
+): Promise<boolean> {
+  const rows = await tx
+    .update(orgUnit)
+    .set({
+      ...changes,
+      updatedBy: by,
+      updatedAt: sql`now()`,
+      version: sql`${orgUnit.version} + 1`,
+    })
+    .where(
+      and(eq(orgUnit.id, unitId), eq(orgUnit.version, expectedVersion), eq(orgUnit.active, true)),
+    )
+    .returning({ id: orgUnit.id });
+  return rows.length > 0;
+}
+
+/**
+ * What decides whether someone may lead a unit of this kind (ADR 0026): their profile, their
+ * login, and whether they already lead one. Reads app_user, which the users module owns: reads
+ * across modules are fine, writes are not (ADR 0017 #7).
+ */
+export async function leaderCheck(db: DbOrTx, personId: string, kind: UnitRow['kind']) {
+  const [row] = await db
+    .select({
+      archived: sql<boolean>`${person.status} = 'archived'`,
+      login: appUser.status,
+      leads: sql<string | null>`(
+        SELECT u.name FROM membership m JOIN org_unit u ON u.id = m.unit_id
+        WHERE m.person_id = ${person.id} AND m.unit_kind = ${kind}
+          AND m.role = 'leader' AND m.end_date IS NULL
+      )`,
+    })
+    .from(person)
+    .leftJoin(appUser, eq(appUser.personId, person.id))
+    .where(eq(person.id, personId))
+    .limit(1);
+  return row;
+}
+
+/** Ends the person's membership of any BV other than this one. Returns the BV they left. */
+export async function leaveOtherBv(
+  tx: DbOrTx,
+  values: { personId: string; stayIn: string; by: string },
+): Promise<string | undefined> {
+  const [left] = await tx
+    .update(membership)
+    .set(ended(values.by, 'Became a leader of another BV'))
+    .where(
+      and(
+        eq(membership.personId, values.personId),
+        eq(membership.unitKind, 'bhakti_vriksha'),
+        eq(membership.role, 'member'),
+        isNull(membership.endDate),
+        ne(membership.unitId, values.stayIn),
+      ),
+    )
+    .returning({ unitId: membership.unitId });
+  return left?.unitId;
+}
+
+const ended = (by: string, reason: string) => ({
+  // A membership can't end before it starts, even if its start date is still to come.
+  endDate: sql`greatest(current_date, ${membership.startDate})`,
+  endReason: reason,
+  updatedBy: by,
+  updatedAt: sql`now()`,
+  version: sql`${membership.version} + 1`,
+});
+
+export async function isMemberOf(db: DbOrTx, personId: string, unitId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: membership.id })
+    .from(membership)
+    .where(and(activeIn(unitId, 'member'), eq(membership.personId, personId)))
+    .limit(1);
+  return row !== undefined;
+}
+
+export async function addLeader(
+  tx: DbOrTx,
+  values: { personId: string; unitId: string; unitKind: UnitRow['kind']; by: string },
+) {
+  await tx.insert(membership).values({
+    personId: values.personId,
+    unitId: values.unitId,
+    unitKind: values.unitKind,
+    role: 'leader',
+    createdBy: values.by,
+    updatedBy: values.by,
+  });
 }

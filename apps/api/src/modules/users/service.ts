@@ -1,5 +1,6 @@
 import type { Db, DbOrTx } from '@iwapp/db';
 import type { InviteUserBody, UserDetail, UserListQuery, UserListResponse } from '@iwapp/shared';
+import { uniqueViolation } from '../../db-errors.ts';
 import { AppError } from '../../errors.ts';
 import { recordAudit } from '../audit/index.ts';
 import { revokeAllForUser, type Actor } from '../auth/index.ts';
@@ -51,12 +52,6 @@ const versionMismatch = () =>
     'VERSION_MISMATCH',
     'Someone else changed this login. Reload and try again.',
   );
-
-/** Postgres unique_violation, and which constraint fired. */
-function uniqueViolation(error: unknown): string | undefined {
-  const cause = (error as { cause?: { code?: string; constraint?: string } }).cause;
-  return cause?.code === '23505' ? cause.constraint : undefined;
-}
 
 /** Logins in the actor's scope (all of them, for admins), one page at a time (ADR 0017). */
 export async function listUsers(db: Db, ctx: Ctx, query: UserListQuery): Promise<UserListResponse> {

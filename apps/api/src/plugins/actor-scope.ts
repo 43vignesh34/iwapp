@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
-import { scopeUnitIds } from '../modules/hierarchy/index.ts';
+import { holdsPost, scopeUnitIds } from '../modules/hierarchy/index.ts';
 
 /**
- * After authentication, work out the actor's leader scope ONCE per request (one recursive CTE)
- * and attach it to request.actor. The policy module can then stay pure: authorize() just
+ * After authentication, work out the actor's leader scope ONCE per request (one recursive CTE,
+ * plus whether they hold a leadership post) and attach it to request.actor. The policy module can then stay pure: authorize() just
  * checks sets in memory, however many times a request calls it.
  *
  * This lives in plugins/, not in auth or policy, so that neither of those modules depends on
@@ -13,6 +13,11 @@ export function registerActorScope(app: FastifyInstance) {
   app.addHook('onRequest', async (request) => {
     const actor = request.actor;
     if (!actor || actor.isAdmin) return; // admins are allowed everything; no scope needed
-    actor.scopeUnitIds = new Set(await scopeUnitIds(app.db, actor.personId));
+    const [units, post] = await Promise.all([
+      scopeUnitIds(app.db, actor.personId),
+      holdsPost(app.db, actor.personId),
+    ]);
+    actor.scopeUnitIds = new Set(units);
+    actor.holdsPost = post;
   });
 }

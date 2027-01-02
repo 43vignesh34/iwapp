@@ -1,4 +1,7 @@
 import {
+  CreateUnitBodySchema,
+  RenameUnitBodySchema,
+  UnitDetailSchema,
   UnitListResponseSchema,
   UnitMembersQuerySchema,
   UnitMembersResponseSchema,
@@ -6,9 +9,18 @@ import {
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../errors.ts';
-import { listUnitMembers, listUnits, type Ctx } from './service.ts';
+import { etagOf, expectedVersion } from '../../if-match.ts';
+import {
+  createUnit,
+  getUnit,
+  listUnitMembers,
+  listUnits,
+  renameUnit,
+  type Ctx,
+} from './service.ts';
 
 const IdParams = z.object({ id: z.uuid() });
+const IfMatch = z.object({ 'if-match': z.string().optional() });
 
 /** HTTP only: parse, call the service, choose the status. No rules, no SQL. */
 export const hierarchyRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
@@ -34,6 +46,56 @@ export const hierarchyRoutes: FastifyPluginCallbackZod = (app, _options, done) =
       },
     },
     async (request) => listUnitMembers(app.db, ctxOf(request), request.params.id, request.query),
+  );
+
+  app.post(
+    '/units',
+    {
+      // A retried create with the same Idempotency-Key gets the first answer (ADR 0019).
+      config: { idempotent: true },
+      schema: {
+        tags: ['units'],
+        headers: z.object({ 'idempotency-key': z.string().optional() }),
+        body: CreateUnitBodySchema,
+        response: { 201: UnitDetailSchema },
+      },
+    },
+    async (request, reply) => {
+      const unit = await createUnit(app.db, ctxOf(request), request.body);
+      return reply.code(201).header('etag', etagOf(unit.version)).send(unit);
+    },
+  );
+
+  app.get(
+    '/units/:id',
+    { schema: { tags: ['units'], params: IdParams, response: { 200: UnitDetailSchema } } },
+    async (request, reply) => {
+      const unit = await getUnit(app.db, ctxOf(request), request.params.id);
+      return reply.header('etag', etagOf(unit.version)).send(unit);
+    },
+  );
+
+  app.patch(
+    '/units/:id',
+    {
+      schema: {
+        tags: ['units'],
+        params: IdParams,
+        headers: IfMatch,
+        body: RenameUnitBodySchema,
+        response: { 200: UnitDetailSchema },
+      },
+    },
+    async (request, reply) => {
+      const unit = await renameUnit(
+        app.db,
+        ctxOf(request),
+        request.params.id,
+        expectedVersion(request.headers['if-match']),
+        request.body.name,
+      );
+      return reply.header('etag', etagOf(unit.version)).send(unit);
+    },
   );
 
   done();

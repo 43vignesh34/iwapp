@@ -17,6 +17,7 @@ export const CapabilitySchema = z.enum([
   'members.view', // the member list (leaders, within scope; admins)
   'members.create',
   'units.view', // the Units screen (everyone signed in, ADR 0015)
+  'units.manage', // create, rename, move and archive units (admins and the two posts, ADR 0026)
   'users.manage', // the Users screen: view and add logins (admins; leaders in scope, ADR 0017)
   'users.grantAdmin', // tick "Admin" when adding a login (admins only, ADR 0017)
   'audit.view', // the audit log (admins)

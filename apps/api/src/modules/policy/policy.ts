@@ -13,6 +13,8 @@ export interface PolicyActor {
   isAdmin: boolean;
   /** Units this person leads, plus everything below them (hierarchy.scopeUnitIds). */
   scopeUnitIds: ReadonlySet<string>;
+  /** Program Director or Supervising Preacher: they manage units too (ADR 0026). */
+  holdsPost: boolean;
 }
 
 /** A person as the policy sees them: who they are and which units they belong to. */
@@ -21,6 +23,14 @@ export interface PersonResource {
   id: string;
   unitIds: readonly string[];
 }
+
+/** A circle, sector or BV. */
+export interface UnitResource {
+  type: 'unit';
+  id: string;
+}
+
+export type Resource = PersonResource | UnitResource;
 
 export type Action =
   | 'member.list'
@@ -34,13 +44,15 @@ export type Action =
   | 'audit.list'
   | 'unit.list'
   | 'unit.members'
+  | 'unit.manage'
+  | 'unit.leaders'
   | 'user.list'
   | 'user.invite'
   | 'user.view'
   | 'user.disable'
   | 'user.grantAdmin';
 
-type Rule = (actor: PolicyActor, resource: PersonResource | undefined) => boolean;
+type Rule = (actor: PolicyActor, resource: Resource | undefined) => boolean;
 
 const isSelf: Rule = (actor, resource) =>
   resource?.type === 'person' && resource.id === actor.personId;
@@ -78,6 +90,12 @@ const RULES: Partial<Record<Action, Rule>> = {
   // personal fields. Anything more goes through member.read, which stays scoped.
   'unit.list': () => true,
   'unit.members': () => true,
+  // Create, rename, move, archive and hand over units: admins and the two posts (ADR 0026).
+  'unit.manage': (actor) => actor.holdsPost,
+  // Add and remove leaders: also a unit's own leaders, and those above it (their scope).
+  // Post holders cover every unit, including one created since their scope was worked out.
+  'unit.leaders': (actor, resource) =>
+    resource?.type === 'unit' && (actor.holdsPost || actor.scopeUnitIds.has(resource.id)),
   // Logins (ADR 0017): leaders see and add logins for people in their scope, the same scope as
   // member.read. The list query filters by scope; these rules guard one login or one person.
   'user.list': (actor) => isLeader(actor),
@@ -91,7 +109,7 @@ const RULES: Partial<Record<Action, Rule>> = {
   // disable an admin's login.
 };
 
-export function authorize(actor: PolicyActor, action: Action, resource?: PersonResource): boolean {
+export function authorize(actor: PolicyActor, action: Action, resource?: Resource): boolean {
   if (actor.isAdmin) return true;
   const rule = RULES[action];
   return rule ? rule(actor, resource) : false;
@@ -102,6 +120,7 @@ export function capabilitiesFor(actor: PolicyActor): Capability[] {
   const caps: Capability[] = ['profile.view'];
   if (authorize(actor, 'member.list')) caps.push('members.view');
   if (authorize(actor, 'unit.list')) caps.push('units.view');
+  if (authorize(actor, 'unit.manage')) caps.push('units.manage');
   if (authorize(actor, 'user.list')) caps.push('users.manage');
   if (authorize(actor, 'user.grantAdmin')) caps.push('users.grantAdmin');
   // Leaders add members too (into their units); admins anywhere (ADR 0021).
