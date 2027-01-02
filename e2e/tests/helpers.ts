@@ -12,9 +12,15 @@ export async function signInAs(page: Page, account: string) {
   await expect(page).toHaveURL(/\/profile$/);
 }
 
+/** Opens the menu with your name, top right. */
+export async function openAccountMenu(page: Page) {
+  await page.getByRole('button', { name: /^Account:/ }).click();
+}
+
 /** Signs out and waits for it to finish: until then the old session still works. */
 export async function signOut(page: Page) {
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await openAccountMenu(page);
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 }
 

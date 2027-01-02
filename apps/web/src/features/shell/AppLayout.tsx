@@ -1,25 +1,24 @@
-import { AppShell, Box, Burger, Button, Group, NavLink, Text } from '@mantine/core';
+import { AppShell, Box, Burger, Group, NavLink, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { useQueryClient } from '@tanstack/react-query';
-import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { brand } from '../../brand/brand';
-import { signOut, useMe } from '../auth/api';
+import { useMe } from '../auth/api';
 import { BrandFooter } from '../brand/BrandFooter';
 import { BrandLogo } from '../brand/BrandLogo';
 import { MantraStrip } from '../brand/MantraStrip';
 import classes from '../brand/brand.module.css';
+import { AccountMenu } from './AccountMenu';
 import { navItemsFor } from './nav';
 
 /**
  * The signed-in shell, mobile first (spec §7, A8): at 360 px the menu sits behind a burger;
  * from the "sm" breakpoint up it's a sidebar. Menu items come from /me capabilities.
+ * Left: the app's features. Top right: everything about the signed-in person.
  * Header: the mantra strip (26 px) over the logo bar (56 px + a 3 px coral line), ADR 0014.
  */
 export function AppLayout() {
   const { data: me } = useMe();
   const [opened, { toggle, close }] = useDisclosure();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const items = navItemsFor(me?.capabilities ?? []);
 
@@ -50,20 +49,7 @@ export function AppLayout() {
               </Text>
             </Box>
           </Group>
-          <Group gap="xs" wrap="nowrap">
-            <Text size="sm" visibleFrom="xs" truncate maw={140}>
-              {me?.person.displayName}
-            </Text>
-            <Button
-              variant="subtle"
-              size="compact-sm"
-              onClick={() => {
-                void signOut(queryClient).then(() => navigate({ to: '/sign-in' }));
-              }}
-            >
-              Sign out
-            </Button>
-          </Group>
+          <AccountMenu />
         </Group>
       </AppShell.Header>
 
