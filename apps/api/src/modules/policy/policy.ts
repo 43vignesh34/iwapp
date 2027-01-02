@@ -22,6 +22,8 @@ export interface PersonResource {
   type: 'person';
   id: string;
   unitIds: readonly string[];
+  /** Their guardian, set only while they are under 18 (ADR 0031). */
+  guardianId?: string;
 }
 
 /** A circle, sector or BV. */
@@ -41,6 +43,7 @@ export type Action =
   | 'member.archive'
   | 'member.consent'
   | 'member.visibility'
+  | 'child.own'
   | 'audit.list'
   | 'unit.list'
   | 'unit.members'
@@ -59,6 +62,9 @@ type Rule = (actor: PolicyActor, resource: Resource | undefined) => boolean;
 
 const isSelf: Rule = (actor, resource) =>
   resource?.type === 'person' && resource.id === actor.personId;
+/** The guardian of someone under 18 looks after their profile as if it were their own. */
+const isGuardian: Rule = (actor, resource) =>
+  resource?.type === 'person' && resource.guardianId === actor.personId;
 const isLeader = (actor: PolicyActor) => actor.scopeUnitIds.size > 0;
 const inScope: Rule = (actor, resource) =>
   resource?.type === 'person' && resource.unitIds.some((u) => actor.scopeUnitIds.has(u));
@@ -70,11 +76,13 @@ const inScope: Rule = (actor, resource) =>
 const RULES: Partial<Record<Action, Rule>> = {
   // Leaders list members in their scope. The list query itself filters by scope.
   'member.list': (actor) => isLeader(actor),
-  // Everyone sees their own profile; leaders see members in their scope.
-  'member.read': (actor, resource) => isSelf(actor, resource) || inScope(actor, resource),
+  // Everyone sees their own profile and their children's; leaders see members in their scope.
+  'member.read': (actor, resource) =>
+    isSelf(actor, resource) || isGuardian(actor, resource) || inScope(actor, resource),
   // Members correct their own fields; leaders edit anyone in their scope, the same scope they can
   // see (Q2, answered in ADR 0015). A BV leader therefore edits only their own BV's members.
-  'member.update': (actor, resource) => isSelf(actor, resource) || inScope(actor, resource),
+  'member.update': (actor, resource) =>
+    isSelf(actor, resource) || isGuardian(actor, resource) || inScope(actor, resource),
   // ...but only leaders in scope change every field: legal and initiated name, workplace, year
   // connected, notes (ADR 0020 #3). A member changes their own contact and personal fields.
   'member.updateAll': (actor, resource) => inScope(actor, resource),
@@ -85,8 +93,12 @@ const RULES: Partial<Record<Action, Rule>> = {
   // Consent (ADR 0023): the member gives or withdraws their own; a leader in scope records one
   // given on paper or in person, or a withdrawal the member asked for. Who sees what is the
   // member's choice alone (admins may set it on their behalf: admins pass every rule).
-  'member.consent': (actor, resource) => isSelf(actor, resource) || inScope(actor, resource),
-  'member.visibility': (actor, resource) => isSelf(actor, resource),
+  // A guardian does both for their child (ADR 0031).
+  'member.consent': (actor, resource) =>
+    isSelf(actor, resource) || isGuardian(actor, resource) || inScope(actor, resource),
+  'member.visibility': (actor, resource) => isSelf(actor, resource) || isGuardian(actor, resource),
+  // Add and list your own children (ADR 0031). The service makes you their guardian.
+  'child.own': () => true,
   // 'audit.list': no rule, so admins only (spec §6: the audit log is readable only by admins).
   // Everyone signed in sees the whole tree, and the names of every unit's members (ADR 0015).
   // Safe for everyone only because those responses carry basic details: no contact or

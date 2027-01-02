@@ -1,4 +1,6 @@
 import {
+  AddChildBodySchema,
+  ChildListResponseSchema,
   RecordConsentBodySchema,
   SetVisibilityBodySchema,
   CreateMemberBodySchema,
@@ -15,6 +17,7 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../errors.ts';
 import { etagOf, expectedVersion } from '../../if-match.ts';
+import { addChild, listChildren } from './children.ts';
 import {
   archiveMember,
   createMember,
@@ -123,6 +126,29 @@ export const membersRoutes: FastifyPluginCallbackZod = (app, _options, done) => 
     async (request, reply) => {
       const member = await createMember(app.db, ctxOf(request), request.body);
       return reply.code(201).header('etag', etagOf(member.version)).send(member);
+    },
+  );
+
+  // Your own children (ADR 0031).
+  app.get(
+    '/children',
+    { schema: { tags: ['members'], response: { 200: ChildListResponseSchema } } },
+    async (request) => listChildren(app.db, ctxOf(request)),
+  );
+  app.post(
+    '/children',
+    {
+      config: { idempotent: true },
+      schema: {
+        tags: ['members'],
+        headers: z.object({ 'idempotency-key': z.string().optional() }),
+        body: AddChildBodySchema,
+        response: { 201: MemberDetailSchema },
+      },
+    },
+    async (request, reply) => {
+      const child = await addChild(app.db, ctxOf(request), request.body);
+      return reply.code(201).header('etag', etagOf(child.version)).send(child);
     },
   );
 

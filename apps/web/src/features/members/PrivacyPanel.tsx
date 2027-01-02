@@ -38,6 +38,7 @@ const METHOD_LABEL = {
   self: 'online',
   paper: 'paper form',
   leader: 'recorded by a leader',
+  guardian: 'online, by their guardian',
 } as const;
 
 const when = (iso: string | null) =>

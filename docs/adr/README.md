@@ -34,3 +34,4 @@ Each ADR records one decision: the context, what we decided and what follows fro
 | [0028](0028-account-requests-first-version.md)      | Account requests: nothing is kept after a decline                      | Accepted |
 | [0029](0029-only-bvs-move.md)                       | Only Bhakti Vrikshas move, never sectors                               | Accepted |
 | [0030](0030-login-on-the-member-profile.md)         | A login is shown on the member's profile, not in a Users list          | Accepted |
+| [0031](0031-parents-add-their-children.md)          | Parents add their own children                                         | Accepted |

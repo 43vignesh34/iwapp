@@ -192,6 +192,7 @@ describe('the Requests page', () => {
         person: { id: id(81), displayName: 'Madhava' },
         from: DWARKA,
         to: { id: id(2), name: 'Puri' },
+        guardian: null,
         createdAt: '2027-01-02T08:00:00.000Z',
       },
     ];
@@ -211,6 +212,26 @@ describe('the Requests page', () => {
     await waitFor(() => {
       expect(screen.queryByRole('region', { name: 'Notices' })).toBeNull();
     });
+  });
+
+  it('tells a leader that a parent added their child, with a link to the child (ADR 0031)', async () => {
+    answerApi([]);
+    const notice = {
+      id: id(82),
+      person: { id: id(83), displayName: 'Gopal' },
+      from: null,
+      to: DWARKA,
+      guardian: { id: id(84), displayName: 'Radha' },
+      createdAt: '2027-01-02T08:00:00.000Z',
+    };
+    server.use(http.get('*/api/v1/notices', () => HttpResponse.json({ items: [notice] })));
+    open('/requests');
+    const notices = await screen.findByRole('region', { name: 'Notices' });
+    expect(notices).toHaveTextContent('Radha added their child Gopal to Dwarka.');
+    expect(within(notices).getByRole('link', { name: 'Gopal' })).toHaveAttribute(
+      'href',
+      `/members/${id(83)}`,
+    );
   });
 
   it('says so when someone else answered first', async () => {

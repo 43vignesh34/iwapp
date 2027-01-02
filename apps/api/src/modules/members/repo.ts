@@ -8,6 +8,7 @@ import {
   type DbOrTx,
 } from '@iwapp/db';
 import type {
+  ConsentMethod,
   ConsentState,
   FieldGroup,
   MemberLoginFilter,
@@ -17,6 +18,7 @@ import type {
 import {
   and,
   asc,
+  between,
   eq,
   gt,
   ilike,
@@ -421,7 +423,7 @@ export async function insertConsent(
   values: {
     personId: string;
     noticeVersion: string;
-    method: 'self' | 'paper' | 'leader';
+    method: ConsentMethod;
     by: string;
     /** When they agreed, if that was before now. */
     grantedAt?: Date;
@@ -509,4 +511,60 @@ export async function findLeaderCandidates(
     )
     .orderBy(asc(person.legalName), asc(person.id))
     .limit(20);
+}
+
+/**
+ * The name of the person's active BV, as a subquery on `person`. `${person}.id`, not
+ * `${person.id}`: in a select from one table Drizzle writes a column without its table, and a
+ * bare "id" here would be ambiguous.
+ */
+const bvName = sql<string | null>`(
+  select u.name from ${membership} m join ${orgUnit} u on u.id = m.unit_id
+  where m.person_id = ${person}.id and m.end_date is null
+    and m.role = 'member' and m.unit_kind = 'bhakti_vriksha'
+)`;
+
+/** Everyone with this guardian, archived people left out. The caller leaves out grown-ups. */
+export async function wardsOf(db: DbOrTx, guardianId: string) {
+  return db
+    .select({
+      id: person.id,
+      displayName: person.displayName,
+      bhaktiVriksha: bvName,
+      dob: person.dob,
+      birthYear: person.birthYear,
+    })
+    .from(person)
+    .where(and(eq(person.guardianPersonId, guardianId), sql`${person.status} <> 'archived'`))
+    .orderBy(asc(person.displayName), asc(person.id));
+}
+
+/**
+ * A child who may be the one being added (ADR 0031): a similar name (as in findDuplicates), born
+ * within a year, and in the same BV or already the parent's own.
+ */
+export async function findSimilarChild(
+  db: DbOrTx,
+  probe: { name: string; birthYear: number; guardianId: string; unitId: string | undefined },
+) {
+  const [row] = await db
+    .select({ displayName: person.displayName, bhaktiVriksha: bvName })
+    .from(person)
+    .where(
+      and(
+        sql`${person.status} <> 'archived'`,
+        sql`similarity(${person.legalName}, ${probe.name}) >= 0.5`,
+        between(person.birthYear, probe.birthYear - 1, probe.birthYear + 1),
+        or(
+          eq(person.guardianPersonId, probe.guardianId),
+          probe.unitId
+            ? sql`exists (select 1 from ${membership} m where m.person_id = ${person.id}
+                    and m.end_date is null and m.unit_id = ${probe.unitId})`
+            : undefined,
+        ),
+      ),
+    )
+    .orderBy(sql`similarity(${person.legalName}, ${probe.name}) desc`)
+    .limit(1);
+  return row;
 }

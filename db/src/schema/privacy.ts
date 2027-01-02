@@ -13,7 +13,7 @@ import { auditColumns, id } from './columns.ts';
 import { person } from './person.ts';
 
 /** How consent was given (spec §5): online by the member, a paper form, or recorded by a leader. */
-export const consentMethod = pgEnum('consent_method', ['self', 'paper', 'leader']);
+export const consentMethod = pgEnum('consent_method', ['self', 'paper', 'leader', 'guardian']);
 
 /**
  * Consent to the privacy notice (spec §5, §6; M1 B4, ADR 0023). One row per consent given;

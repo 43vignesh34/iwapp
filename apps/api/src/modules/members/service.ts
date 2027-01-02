@@ -1,6 +1,7 @@
 import type { Db, DbOrTx } from '@iwapp/db';
 import { PRIVACY_NOTICE_VERSION, type SetVisibilityBody } from '@iwapp/shared';
 import type {
+  ConsentMethod,
   CreateMemberBody,
   DuplicateQuery,
   DuplicatesResponse,
@@ -23,6 +24,8 @@ import { leaderOnlyFieldsIn, resolveBirth, type BirthProblem } from './domain/pr
 import { isMinor } from './domain/minor.ts';
 import { hiddenFor, hiddenInputs, mask, type Viewer } from './domain/visibility.ts';
 import * as repo from './repo.ts';
+
+type PersonRow = NonNullable<Awaited<ReturnType<typeof repo.findPerson>>>;
 
 export interface Ctx {
   actor: Actor;
@@ -58,11 +61,25 @@ export async function listMembers(
   };
 }
 
+/** The person as the policy sees them. Their guardian counts only while they are under 18. */
+export function resourceOf(
+  row: Pick<PersonRow, 'id' | 'dob' | 'birthYear' | 'guardianPersonId'>,
+  unitIds: readonly string[],
+): PersonResource {
+  return {
+    type: 'person',
+    id: row.id,
+    unitIds,
+    ...(row.guardianPersonId && isMinor(row.dob, row.birthYear, today())
+      ? { guardianId: row.guardianPersonId }
+      : {}),
+  };
+}
+
 async function loadPersonResource(db: DbOrTx, id: string) {
   const row = await repo.findPerson(db, id);
   if (!row) throw new AppError('not_found', 'MEMBER_NOT_FOUND', 'No such member.');
-  const resource: PersonResource = { type: 'person', id, unitIds: await activeUnitIdsOf(db, id) };
-  return { row, resource };
+  return { row, resource: resourceOf(row, await activeUnitIdsOf(db, id)) };
 }
 
 /** What this actor may change on this profile, from the same rules the API enforces. */
@@ -72,13 +89,16 @@ function editableBy(ctx: Ctx, resource: PersonResource): MemberDetail['editable'
   return 'none';
 }
 
-/** Self first (a leader looking at themselves sees everything), then admin, then leader. */
+/**
+ * Self first (a leader looking at themselves sees everything), then admin, then leader. A guardian
+ * sees their child's profile as the child would (ADR 0031).
+ */
 function viewerOf(ctx: Ctx, resource: PersonResource): Viewer {
-  if (resource.id === ctx.actor.personId) return 'self';
+  if ([resource.id, resource.guardianId].includes(ctx.actor.personId)) return 'self';
   return ctx.actor.isAdmin ? 'admin' : 'leader';
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => new Date().toISOString().slice(0, 10);
 
 async function privacyFor(
   db: Db,
@@ -99,12 +119,7 @@ async function privacyFor(
   };
 }
 
-async function toDetail(
-  db: Db,
-  ctx: Ctx,
-  row: NonNullable<Awaited<ReturnType<typeof repo.findPerson>>>,
-  resource: PersonResource,
-) {
+export async function toDetail(db: Db, ctx: Ctx, row: PersonRow, resource: PersonResource) {
   const privacy = await privacyFor(db, ctx, resource, row);
   const guardian = row.guardianPersonId
     ? await repo.findPerson(db, row.guardianPersonId)
@@ -230,6 +245,15 @@ export async function updateMember(
   }
 
   const changes = toPersonChanges(body, before);
+  // A guardian can't make their child an adult: that would show leaders the contact details, and
+  // end the guardian's own access. A leader corrects a wrong profile.
+  const after18 = { ...before, ...changes };
+  if (
+    resource.guardianId === ctx.actor.personId &&
+    !isMinor(after18.dob, after18.birthYear, today())
+  ) {
+    throw notAChild();
+  }
   if (body.guardianPersonId) await assertValidGuardian(db, id, body.guardianPersonId);
   const diff = diffFields(before, changes);
   if (Object.keys(diff).length === 0) {
@@ -270,6 +294,9 @@ export async function updateMember(
   });
   return toDetail(db, ctx, after, resource);
 }
+
+export const notAChild = () =>
+  new AppError('invalid', 'NOT_A_CHILD', 'The date of birth must be of someone under 18.');
 
 const versionMismatch = () =>
   new AppError(
@@ -496,7 +523,7 @@ function isUniqueViolation(error: unknown): boolean {
   return (error as { cause?: { code?: string } }).cause?.code === '23505';
 }
 
-async function auditPrivacy(
+export async function auditPrivacy(
   db: DbOrTx,
   ctx: Ctx,
   personId: string,
@@ -521,21 +548,27 @@ export async function recordConsent(
   db: Db,
   ctx: Ctx,
   id: string,
-  method: 'self' | 'paper' | 'leader',
+  method: ConsentMethod,
 ): Promise<MemberDetail> {
   const { row, resource } = await loadPersonResource(db, id);
   assertAllowed(ctx.actor, 'member.consent', resource);
   const isSelf = id === ctx.actor.personId;
-  // A minor's consent is their guardian's (spec §6): recorded on paper or by a leader, never
-  // online by the minor, and only once a guardian is linked (ADR 0024).
+  // A minor's consent is their guardian's (spec §6): given online by the guardian (ADR 0031), or
+  // recorded on paper or by a leader. Never by the minor, and only once a guardian is linked
+  // (ADR 0024).
   if (isMinor(row.dob, row.birthYear, today())) {
-    if (method === 'self') {
-      throw new AppError('invalid', 'CONSENT_METHOD', 'A guardian gives consent for a minor.');
+    const isGuardian = resource.guardianId === ctx.actor.personId;
+    if (isSelf || method === 'self' || isGuardian !== (method === 'guardian')) {
+      throw new AppError(
+        'invalid',
+        'CONSENT_METHOD',
+        isGuardian ? 'Give it as their guardian.' : 'A guardian gives consent for a minor.',
+      );
     }
     if (!row.guardianPersonId) {
       throw new AppError('conflict', 'GUARDIAN_REQUIRED', 'Link their guardian first.');
     }
-  } else if (isSelf !== (method === 'self')) {
+  } else if (method === 'guardian' || isSelf !== (method === 'self')) {
     throw new AppError(
       'invalid',
       'CONSENT_METHOD',

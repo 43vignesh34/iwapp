@@ -1,6 +1,6 @@
 # IWApp MVP Technical Specification
 
-ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) 2026-12-20 (leaders add users in scope, ADR 0017) 2026-12-21 (leaders disable users in scope, ADR 0018) 2026-12-31 (member-initiated requests, ADR 0025) 2027-01-02 (several leaders per unit, ADR 0026) and 2027-01-02 (no groups, ADR 0027; account requests, ADR 0028; only BVs move, ADR 0029; logins on the profile, ADR 0030) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
+ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) 2026-12-20 (leaders add users in scope, ADR 0017) 2026-12-21 (leaders disable users in scope, ADR 0018) 2026-12-31 (member-initiated requests, ADR 0025) 2027-01-02 (several leaders per unit, ADR 0026) and 2027-01-02 (no groups, ADR 0027; account requests, ADR 0028; only BVs move, ADR 0029; logins on the profile, ADR 0030; parents add their children, ADR 0031) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
 > The shared Claude doc is the master copy; this file is the snapshot Claude Code builds from.
 
 ## 1. Summary and decisions for approval
@@ -58,7 +58,7 @@ The PRD's data model and MVP list are clear enough to build. Your answers on 7 N
 - **A10.** The Program Director and Supervising Preacher are leadership posts with whole-tree scope, not Admins. Admin stays a separate system role (`app_user.is_admin`). **Amended 2 Jan (ADR 0026):** they also manage units and approve moves and account requests.
 
 - **A11.** The organisation chart's shape (3 circles × 3 sectors × 4 BVs) is an example, not a limit. Any unit can have any number of children.
-- **A12.** Children have no email account, so they don't sign in. A leader or an admin keeps their profile (added 2 Jan 2027, ADR 0030).
+- **A12.** Children have no email account, so they don't sign in. A parent adds them and keeps their profile, or a leader if the parent isn't in the app (added 2 Jan 2027, ADR 0030, 0031).
 
 **Open questions for review**
 
@@ -199,7 +199,7 @@ Person sits at the centre. Membership ties a person to a hierarchy unit, with st
 | Table                | Key columns                                                                                                                                                                          | Rules                                                                                                                                                            |
 |----------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `person`             | legal_name, initiated_name, display_name, gender, dob, birth_year, hometown, locality, workplace, kc_since_year, phone_e164, email, whatsapp_e164, notes, status, guardian_person_id | Phone numbers normalised to E.164. Status is active, inactive, moved, deceased or archived. A trigram index on the names supports fuzzy search.                  |
-| `person_consent`     | person_id, notice_version, method, granted_at, recorded_by, withdrawn_at                                                                                                             | Method is self (online), paper form or recorded by a leader. Under-18s need a guardian's consent.                                                                |
+| `person_consent`     | person_id, notice_version, method, granted_at, recorded_by, withdrawn_at                                                                                                             | Method is self (online), guardian (online, for their child, ADR 0031), paper form or recorded by a leader. Under-18s need a guardian's consent.                                                                |
 | `person_visibility`  | person_id, field_group, level                                                                                                                                                        | Field groups: contact, personal, work, spiritual. Levels: private, leaders, admins. Default: leaders.                                                            |
 | `org_unit`           | kind, parent_id, name, locality, meeting_day, active                                                                                                                                 | The kind is circle, sector or bhakti_vriksha. A check enforces the parent's kind: circles are the roots, a sector sits under a circle and a BV under a sector. |
 | `course`, `course_enrolment` | To be settled in the Gita course spec (D1)                                                                                                   | Replace the earlier `grp` table: there are no general groups (ADR 0027). |
@@ -239,10 +239,10 @@ Access is denied unless a rule allows it. Each rule combines a role, a scope and
 | Capability                                       | Admin                               | Leader (own scope)                                                   | Member (self)                      |
 |--------------------------------------------------|-------------------------------------|----------------------------------------------------------------------|------------------------------------|
 | View the unit tree, and each unit's members' names and roles (ADR 0015) | All              | All                                                                  | All                                |
-| View member list and profiles                    | All                                 | Members of the units they lead, and every unit below them | Own profile and immediate family   |
+| View member list and profiles                    | All                                 | Members of the units they lead, and every unit below them | Own profile and immediate family; all of it for a child they are the guardian of (ADR 0031)   |
 | See contact and personal fields                  | Yes (unless the member set private) | If the member's visibility is “leaders”                              | Own                                |
-| Create a member                                  | Yes                                 | Yes, auto-added to the leader's unit                                 | No                                 |
-| Edit profile fields                              | Yes                                 | All fields, for members in scope (Q2, ADR 0015)                      | Own contact and personal fields    |
+| Create a member                                  | Yes                                 | Yes, auto-added to the leader's unit                                 | Their own children only (ADR 0031)                                 |
+| Edit profile fields                              | Yes                                 | All fields, for members in scope (Q2, ADR 0015)                      | Own contact and personal fields, and their child's (ADR 0031)    |
 | Manage the hierarchy                             | Yes                                 | Add and remove leaders in their scope; the two posts also create, rename and archive units, and move BVs (ADR 0026, 0029). | No                                 |
 | Requests: account, BV move (ADR 0025)            | Approve any                        | Approve account requests and members' BV moves in scope (one leader of each BV must approve a move, or one leader whose scope covers both; all leaders of both BVs are then notified); never a leader's own move, which an admin or one of the two posts approves | Make requests; withdraw their own; see their status |
 | View a unit's past members                       | Yes                                 | In scope                                                             | Own membership history             |
@@ -259,7 +259,7 @@ A leader's scope is every unit they lead, with all units below it. The Program D
 
 - **Data minimisation:** only name and locality are required. Every other field is optional. Logs never hold contact details, DOB or notes.
 
-- **Minors:** a profile for anyone under 18 needs a linked guardian and the guardian's consent. Minors' contact fields are visible to admins only.
+- **Minors:** a profile for anyone under 18 needs a linked guardian and the guardian's consent. A parent adds their own child, which gives both at once, and looks after the profile until the child turns 18 (ADR 0031). Minors' contact fields are visible to admins only.
 
 - **Member rights:** members can see and correct their own data. Erasure anonymises the person row, removes their family links and keeps an audit record that a request was carried out.
 
@@ -285,7 +285,7 @@ The API is a versioned REST API, `/api/v1`, described by OpenAPI 3.1 generated f
 
 **API conventions**
 
-- **Resources:** `/members`, `/members/{id}/family`, `/members/{id}/memberships`, `/members/{id}/progress`, `/members/{id}/login`, `/units` (tree, with `?include=counts`), `/units/{id}/members?depth=all`, `/account-requests`, `/courses/{id}/sessions`, `/sessions/{id}/attendance` (bulk PUT), `/directory/search`, `/imports`, `/audit`, `/users`, `/auth/google`, `/auth/refresh`, `/auth/logout`, `/me`.
+- **Resources:** `/members`, `/members/{id}/family`, `/members/{id}/memberships`, `/members/{id}/progress`, `/members/{id}/login`, `/units` (tree, with `?include=counts`), `/units/{id}/members?depth=all`, `/account-requests`, `/children`, `/courses/{id}/sessions`, `/sessions/{id}/attendance` (bulk PUT), `/directory/search`, `/imports`, `/audit`, `/users`, `/auth/google`, `/auth/refresh`, `/auth/logout`, `/me`.
 
 - **Lists:** cursor pagination (`?cursor=&limit=`, max 100), plus `?sort=` and typed filters (`unitId`, `leaderId`, `locality`, `minSessions`, `indicator`, `status`).
 
