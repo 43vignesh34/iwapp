@@ -6,3 +6,9 @@ export const LEADER_TITLE: Record<UnitKind, string> = {
   sector: 'Sector-Servant',
   bhakti_vriksha: 'Servant-Leader',
 };
+
+export const KIND_LABEL: Record<UnitKind, string> = {
+  circle: 'Circle',
+  sector: 'Sector',
+  bhakti_vriksha: 'Bhakti Vriksha',
+};

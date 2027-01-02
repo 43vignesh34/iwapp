@@ -15,6 +15,7 @@ import { AddMemberForm } from './features/members/AddMemberForm';
 import { PrivacyNoticePage } from './features/members/PrivacyNoticePage';
 import { MemberPage, MembersPage, ProfilePage } from './features/members/pages';
 import { AppLayout } from './features/shell/AppLayout';
+import { AddUnitForm } from './features/units/AddUnitForm';
 import { UnitMembersPage } from './features/units/UnitMembersPage';
 import { UnitsPage } from './features/units/UnitsPage';
 import { AddUserForm } from './features/users/AddUserForm';
@@ -107,6 +108,18 @@ const unitsRoute = createRoute({
     if (!context.me.capabilities.includes('units.view')) throw redirect({ to: '/profile' });
   },
   component: UnitsPage,
+});
+
+const addUnitRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/units/new',
+  beforeLoad: ({ context }) => {
+    if (!context.me.capabilities.includes('units.manage')) throw redirect({ to: '/units' });
+  },
+  component: function AddUnitRouteComponent() {
+    const navigate = addUnitRoute.useNavigate();
+    return <AddUnitForm onAdded={(id) => void navigate({ to: '/units/$id', params: { id } })} />;
+  },
 });
 
 const unitRoute = createRoute({
@@ -204,6 +217,7 @@ const routeTree = rootRoute.addChildren([
     addMemberRoute,
     memberRoute,
     unitsRoute,
+    addUnitRoute,
     unitRoute,
     usersRoute,
     addUserRoute,

@@ -15,6 +15,14 @@ const ACTION_LABEL: Record<string, string> = {
   'user.invite': 'Login added',
   'user.disable': 'Login disabled',
   'user.enable': 'Login enabled',
+  'unit.create': 'Unit added',
+  'unit.rename': 'Unit renamed',
+  'unit.move': 'Unit moved',
+  'unit.archive': 'Unit archived',
+  'unit.addLeader': 'Leader added',
+  'unit.removeLeader': 'Leader removed',
+  'unit.handover': 'Leadership handed over',
+  'member.changeBv': 'Bhakti Vriksha changed',
 };
 
 /** A value as a short readable string: "—" for empty, JSON for objects, cut at 60 characters. */

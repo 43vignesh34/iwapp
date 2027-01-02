@@ -94,7 +94,10 @@ export function StatusActions({ user }: { user: UserDetail }) {
         centered
       >
         <Stack>
-          <Text>They'll be signed out everywhere and can't sign in until someone enables it.</Text>
+          <Text>
+            They'll be signed out everywhere and can't sign in until someone enables it. If they
+            lead a unit, they stop leading it.
+          </Text>
           <Group justify="flex-end">
             <Button
               variant="default"

@@ -1,7 +1,20 @@
 import type { UnitKind, UnitSummary } from '@iwapp/shared';
-import { Alert, Anchor, Badge, Loader, Stack, Table, Tabs, Text, Title } from '@mantine/core';
+import {
+  Alert,
+  Anchor,
+  Badge,
+  Button,
+  Group,
+  Loader,
+  Stack,
+  Table,
+  Tabs,
+  Text,
+  Title,
+} from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { useMe } from '../auth/api';
 import { unitsQuery } from './api';
 import { LEADER_TITLE } from './titles';
 
@@ -75,10 +88,16 @@ function UnitTable({ info, units }: { info: KindInfo; units: UnitSummary[] }) {
 /** Circles, sectors and Bhakti Vrikshas, one tab each, scoped by the API to what this user may see. */
 export function UnitsPage() {
   const units = useQuery(unitsQuery);
+  const { data: me } = useMe();
 
   return (
     <Stack maw={860}>
-      <Title order={2}>Units</Title>
+      <Group justify="space-between">
+        <Title order={2}>Units</Title>
+        {me?.capabilities.includes('units.manage') && (
+          <Button renderRoot={(props) => <Link to="/units/new" {...props} />}>Add unit</Button>
+        )}
+      </Group>
       {units.isPending && <Loader aria-label="Loading units" />}
       {units.error && (
         <Alert color="red" role="alert" title="Could not load">
