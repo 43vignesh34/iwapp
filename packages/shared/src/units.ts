@@ -98,3 +98,29 @@ export const HandoverBodySchema = z.object({
   toPersonId: z.uuid('Choose a member'),
 });
 export type HandoverBody = z.infer<typeof HandoverBodySchema>;
+
+/**
+ * What to do with a sector, or then its circle, that this change would leave empty. Leave it out
+ * the first time: if it matters, the API answers 409 SECTOR_WOULD_BE_EMPTY (or CIRCLE_…) and
+ * changes nothing, so the app can ask and send the request again with the answer.
+ */
+const EmptyAnswersSchema = z.object({
+  emptySector: z.enum(['keep', 'archive']).optional(),
+  emptyCircle: z.enum(['keep', 'archive']).optional(),
+});
+
+/** POST /api/v1/units/{id}/move: a BV to another sector. */
+export const MoveUnitBodySchema = EmptyAnswersSchema.extend({
+  parentId: z.uuid('Choose a sector'),
+});
+export type MoveUnitBody = z.infer<typeof MoveUnitBodySchema>;
+
+/** POST /api/v1/units/{id}/archive: a sector takes its BVs with it. */
+export const ArchiveUnitBodySchema = EmptyAnswersSchema;
+export type ArchiveUnitBody = z.infer<typeof ArchiveUnitBodySchema>;
+
+/** Every unit that was archived: the one asked for, and any that went with it. */
+export const ArchiveUnitResponseSchema = z.object({
+  archived: z.array(z.object({ id: z.uuid(), kind: UnitKindSchema, name: z.string() })),
+});
+export type ArchiveUnitResponse = z.infer<typeof ArchiveUnitResponseSchema>;

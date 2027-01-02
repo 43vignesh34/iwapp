@@ -43,6 +43,8 @@ interface Fixtures {
   dwarkaMemberId: string;
   /** Dwarka Bhakti Vriksha's unit id. */
   dwarkaUnitId: string;
+  /** The sector Dwarka is in. */
+  dwarkaSectorId: string;
   /** member@'s app_user id (a login, not a person). */
   memberUserId: string;
   /** Returns a different Dwarka member without a login each call (for adding logins). */
@@ -325,6 +327,23 @@ export const MATRIX: MatrixRow[] = [
     expect: MANAGERS(200),
   },
   {
+    method: 'POST',
+    route: '/api/v1/units/{id}/move',
+    url: (fx) => `/api/v1/units/${fx.dwarkaUnitId}/move`,
+    // To the sector it is already in: allowed, and changes nothing for the next persona.
+    body: (fx) => ({ parentId: fx.dwarkaSectorId }),
+    headers: async (fx) => ({ 'if-match': `"${String(await fx.unitVersion(fx.dwarkaUnitId))}"` }),
+    expect: MANAGERS(200),
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/units/{id}/archive',
+    url: (fx) => `/api/v1/units/${fx.nextCircleId()}/archive`,
+    body: () => ({}),
+    headers: () => Promise.resolve({ 'if-match': '"1"' }),
+    expect: MANAGERS(200),
+  },
+  {
     method: 'GET',
     route: '/api/v1/units/{id}/members',
     url: (fx) => `/api/v1/units/${fx.dwarkaUnitId}/members`,
@@ -345,7 +364,7 @@ beforeAll(async () => {
     .from(appUser)
     .where(eq(appUser.email, TEST_USERS.member.email));
   const [dwarka] = await ctx.database.db
-    .select({ id: orgUnit.id })
+    .select({ id: orgUnit.id, parentId: orgUnit.parentId })
     .from(orgUnit)
     .where(eq(orgUnit.name, 'Dwarka Bhakti Vriksha'));
   if (!dwarka) throw new Error('fixture missing: Dwarka');
@@ -502,6 +521,7 @@ beforeAll(async () => {
     nextCircleId: () => circleIds.pop() ?? '',
     dwarkaMemberId: member?.personId ?? '',
     dwarkaUnitId: dwarka.id,
+    dwarkaSectorId: dwarka.parentId ?? '',
     memberUserId: member?.id ?? '',
     nextDwarkaPersonWithoutLogin: () => spare[next++]?.id ?? '',
     versionOf: async (personId) => {
