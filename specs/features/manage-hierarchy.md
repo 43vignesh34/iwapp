@@ -1,6 +1,6 @@
 # Feature spec: Manage the hierarchy (M2 C1)
 
-- **Status:** Built (PRs #39 to #42, and the screens PR). Waiting for other increments: H33 (C7) and H42 (the Requests page, C6).
+- **Status:** Built (PRs #39 to #43). Waiting for other increments: H33 (C7) and H42 (the Requests page, C6).
 - **Date:** 2027-01-01
 - **Roadmap:** C1 (M2). Viewing units is already built (ADR 0015).
 - **Parent spec:** master spec §3 Hierarchy, journeys 1 and 7; §5 `org_unit`, `membership`; §6 Permissions ("Manage hierarchy and groups"); §7 conventions. ADRs 0013, 0016.
@@ -52,7 +52,7 @@ Every rule here was stated by the developer, or comes from the source named besi
 - Its members and leaders lose their membership of that BV.
 - Archiving a sector that still has active BVs archives those BVs too. The sector's own leaders lose their role as well.
 - If the last BV in a sector shuts down, the admin is offered the option to shut down the sector as well. If they say no, the sector is left as it is.
-  - Chosen while building, for the developer to confirm: if archiving a sector leaves its circle empty, the same question is asked about the circle, as it is for a move.
+  - If archiving a sector leaves its circle empty, the same question is asked about the circle, as it is for a move (confirmed 2027-01-02).
 - A BV archived by mistake should be possible to unarchive, like a chat in WhatsApp. That comes later (see "Out of scope").
 
 ### Hand over
