@@ -105,20 +105,26 @@ Every rule here was stated by the developer, or comes from the source named besi
 7. **The notice:** the Requests page comes with C6 and C7, after C1, so the notice can't be shown until then.
 8. **16 rounds:** the app doesn't record chanting yet. Progress indicators are D2 (M3), after C1.
 
-## OPEN (waiting on the developer's guide)
+## OPEN
 
-The questions, in plain language, are in [`docs/questions-for-guide.md`](../../docs/questions-for-guide.md). What each one holds up:
+**For the guide** ([`docs/questions-for-guide.md`](../../docs/questions-for-guide.md)):
 
-| Waiting on | Questions |
-| --- | --- |
-| Archive: where the members go, and whether archiving a circle works like archiving a sector | 1, 3 |
-| Unarchive: people, a name taken since, an archived sector | 2, 4, 5 |
-| Hand over: the old leader, and where the new one comes from | 6, 7 |
-| Whether C1 includes the Program Director and Supervising Preacher posts | 8 |
-| Create: requirements for leading a sector or circle, and the 16 rounds check (chanting isn't recorded until D2, M3) | 9, 10 |
-| Moving a whole sector. Until answered, C1 moves only BVs | 11 |
-| Confirming two rules already written above: several leaders with no co-leaders, and leading at two levels | 12, 13 |
-| Names: confirming that two units of the same kind can't share one, and whether units of different kinds can | 14 |
+1. Several equal leaders, or one main leader with helpers? This confirms the "Several leaders" rules above.
+2. Where do a closed BV's members go?
+3. What does the old leader do after a handover?
+
+**For the developer:**
+
+- Is unarchiving part of C1, or a later piece? Still undecided for it: who comes back, a name taken since, and a sector that is archived too.
+- Does archiving a circle work like archiving a sector?
+- What does the admin see before archiving a sector with BVs in it?
+- Can units of different kinds share a name, for example a BV and a sector both called Puri?
+
+**Later, doesn't block C1:**
+
+- Moving a whole sector. C1 moves only BVs.
+- Requirements for leading a sector or circle, and the 16 rounds check.
+- Appointing and handing over the Program Director and Supervising Preacher.
 
 ## Out of scope
 
@@ -148,7 +154,7 @@ Layer: **U** = unit, **I** = integration (real Postgres), **M** = permission mat
 | H16 | Archive a BV | Archived; history kept; its members and leaders are no longer in it | I |
 | H17 | Hand over a sector | Old role ended, new one started, in one step; history shows both | I, E |
 | H18 | Hand over to someone leading the same kind of unit | Refused | I |
-| H19 | Hand over a BV | Members unchanged. The old leader waits on guide question 6 | I |
+| H19 | Hand over a BV | Members unchanged. The old leader waits on guide question 3 | I |
 | H20 | Two admins edit the same unit | The second is told to reload | I |
 | H21 | Admin, Program Director and Supervising Preacher try each action; then a member and other leaders | The first three: allowed. The rest: 403, or 401 if signed out (except H38) | M |
 | H22 | Any change | One audit row in the same transaction | I |
@@ -171,4 +177,4 @@ Layer: **U** = unit, **I** = integration (real Postgres), **M** = permission mat
 | H41 | A Dwarka leader makes a Puri member a leader of Dwarka | Allowed without Puri's approval; they leave Puri; history shows both | I, E |
 | H42 | After H41, Puri's leaders open the Requests page | Each sees the notice until they mark it as read themselves | I, E |
 | H39 | The Program Director or Supervising Preacher grants Admin, disables an admin's login, reads the audit log or exports | 403 | M |
-| H37 | Unarchive a BV | Active again. Details wait on guide questions 2, 4 and 5 | I, E |
+| H37 | Unarchive a BV | Active again. Details undecided (see "OPEN") | I, E |
