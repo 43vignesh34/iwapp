@@ -47,14 +47,16 @@ const when = (iso: string | null) =>
 /**
  * Consent and "who sees my details" (spec §6, ADR 0023, ADR 0024). The member gives or withdraws
  * consent and chooses visibility; a leader in scope records paper consent or a withdrawal the
- * member asked for. The API checks every rule again.
+ * member asked for. A child's guardian does both for them (ADR 0031). The API checks every rule again.
  */
 export function PrivacyPanel({ member }: { member: MemberDetail }) {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
   const isSelf = me?.person.id === member.id;
   const isAdmin = me?.user.isAdmin === true;
-  const canRecordForThem = !isSelf && member.editable === 'all';
+  // A guardian gives consent for their child, and chooses who sees what (ADR 0031).
+  const isGuardian = member.isMinor && member.guardian?.id === me?.person.id;
+  const canRecordForThem = !isSelf && !isGuardian && member.editable === 'all';
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export function PrivacyPanel({ member }: { member: MemberDetail }) {
           )}
         </Group>
         <Group>
-          {consent.status !== 'given' && isSelf && !minorSelf && (
+          {consent.status !== 'given' && ((isSelf && !minorSelf) || isGuardian) && (
             <Button
               size="sm"
               onClick={() => {
@@ -127,7 +129,7 @@ export function PrivacyPanel({ member }: { member: MemberDetail }) {
               Record consent from a paper form
             </Button>
           )}
-          {consent.status === 'given' && (isSelf || canRecordForThem) && (
+          {consent.status === 'given' && (isSelf || isGuardian || canRecordForThem) && (
             <Button
               size="sm"
               variant="outline"
@@ -141,7 +143,7 @@ export function PrivacyPanel({ member }: { member: MemberDetail }) {
           )}
         </Group>
 
-        {(isSelf || isAdmin) && (
+        {(isSelf || isGuardian || isAdmin) && (
           <Stack gap="xs" mt="sm">
             <Title order={4} size="h6">
               Who can see {isSelf ? 'my' : 'their'} details
@@ -150,6 +152,11 @@ export function PrivacyPanel({ member }: { member: MemberDetail }) {
               <NativeSelect
                 key={group}
                 label={GROUP_LABEL[group]}
+                description={
+                  group === 'contact' && member.isMinor
+                    ? 'Leaders never see the contact details of someone under 18.'
+                    : undefined
+                }
                 value={levels[group]}
                 data={(Object.keys(LEVEL_LABEL) as VisibilityLevel[]).map((l) => ({
                   value: l,
@@ -203,7 +210,11 @@ export function PrivacyPanel({ member }: { member: MemberDetail }) {
             </Button>
             <Button
               loading={pending}
-              onClick={() => void run(() => recordConsent(queryClient, member.id, 'self'))}
+              onClick={() =>
+                void run(() =>
+                  recordConsent(queryClient, member.id, isGuardian ? 'guardian' : 'self'),
+                )
+              }
             >
               I agree
             </Button>

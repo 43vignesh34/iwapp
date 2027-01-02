@@ -1,7 +1,10 @@
 import {
+  ChildListResponseSchema,
   DuplicatesResponseSchema,
   MemberDetailSchema,
   MemberListResponseSchema,
+  type AddChildBody,
+  type ConsentMethod,
   type CreateMemberBody,
   type MemberDetail,
   type MemberLoginFilter,
@@ -73,6 +76,28 @@ export async function createMember(
   return created;
 }
 
+/** Your own children under 18 (ADR 0031). */
+export const childrenQuery = queryOptions({
+  queryKey: [...memberKeys.all, 'children'],
+  queryFn: () => api('/children', { schema: ChildListResponseSchema }),
+});
+
+/** Adds your child, with you as their guardian (ADR 0031). */
+export async function addChild(
+  queryClient: QueryClient,
+  body: AddChildBody,
+  idempotencyKey: string,
+): Promise<MemberDetail> {
+  const child = await api('/children', {
+    method: 'POST',
+    body,
+    idempotencyKey,
+    schema: MemberDetailSchema,
+  });
+  await queryClient.invalidateQueries({ queryKey: memberKeys.all });
+  return child;
+}
+
 /** Archives a member, or brings them back (ADR 0021). */
 export async function setArchived(
   queryClient: QueryClient,
@@ -104,11 +129,7 @@ async function refreshed(queryClient: QueryClient, updated: MemberDetail) {
 }
 
 /** Records consent to the privacy notice (ADR 0023): `self` online, `paper` for a form. */
-export async function recordConsent(
-  queryClient: QueryClient,
-  id: string,
-  method: 'self' | 'paper' | 'leader',
-) {
+export async function recordConsent(queryClient: QueryClient, id: string, method: ConsentMethod) {
   const updated = await api(`/members/${id}/consent`, {
     method: 'POST',
     body: { method },

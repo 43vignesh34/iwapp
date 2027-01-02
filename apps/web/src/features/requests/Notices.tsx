@@ -48,6 +48,7 @@ export function Notices() {
               <Text>
                 {n.guardian?.displayName ?? 'A parent'} added their child{' '}
                 <Anchor
+                  underline="always" // colour alone doesn't mark a link in a sentence (WCAG 1.4.1)
                   renderRoot={(props) => (
                     <Link to="/members/$id" params={{ id: n.person.id }} {...props} />
                   )}

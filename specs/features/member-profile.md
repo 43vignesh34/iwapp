@@ -38,6 +38,8 @@ Under **Units**, a Bhakti Vriksha the person leads is listed once, as Leader, no
 
 **Login card (ADR 0030):** for admins, and leaders with the member in scope. It shows the login email, status, Admin badge and last sign-in, with Add login, Disable and Enable. An archived member can't be given a login. Members don't see the card.
 
+**My children (ADR 0031):** on your own profile, if you are an adult. It lists the children you are the guardian of and has **Add my child**: name, date of birth, and agreeing to the privacy notice. A likely double is questioned, with **Add anyway**. On your child's profile you can edit, give or withdraw consent, and choose who sees what.
+
 **Member list:** a Login filter (everyone, no login, invited, active, disabled, admins). The search and this filter are kept in the URL, so Back from a profile returns to the same list.
 
 ## Tests
