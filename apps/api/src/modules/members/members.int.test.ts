@@ -78,14 +78,14 @@ describe('GET /api/v1/members', () => {
     ).json<MemberListResponse>().items;
     expect(circleLeader).toMatchObject({
       bhaktiVriksha: null,
-      leads: { name: 'Circle 1', kind: 'circle', role: 'leader' },
+      leads: { name: 'Circle 1', kind: 'circle' },
     });
     const [bvLeader] = (
       await get('admin', '/api/v1/members?q=Test%20BV%20Leader')
     ).json<MemberListResponse>().items;
     expect(bvLeader).toMatchObject({
       bhaktiVriksha: 'Dwarka Bhakti Vriksha',
-      leads: { name: 'Dwarka Bhakti Vriksha', kind: 'bhakti_vriksha', role: 'leader' },
+      leads: { name: 'Dwarka Bhakti Vriksha', kind: 'bhakti_vriksha' },
     });
     const [plain] = (
       await get('admin', '/api/v1/members?q=Test%20Member')

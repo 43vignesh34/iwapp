@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectAccessible, openMenu, signInAs } from './helpers.ts';
+import { expectAccessible, openMenu, signInAs, signOut } from './helpers.ts';
 
 test('the sign-in page loads and is accessible', async ({ page }) => {
   await page.goto('/sign-in');
@@ -87,8 +87,7 @@ test("a plain member opens another BV and sees its members' names, no contact de
 
 test('signing out returns to the sign-in page, and the session is gone', async ({ page }) => {
   await signInAs(page, 'Admin');
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/sign-in$/);
+  await signOut(page);
   await page.goto('/profile');
   await expect(page).toHaveURL(/\/sign-in$/);
 });
@@ -100,19 +99,23 @@ test('a BV leader adds a login in their BV, disables it and enables it again (AD
   await openMenu(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click();
   await expect(page.getByRole('heading', { name: 'Users with app access' })).toBeVisible();
+  // Leaders have logins too (ADR 0026), so note who already has one.
+  const withLogin = page.getByRole('row').filter({ has: page.getByRole('cell') });
+  await expect(withLogin.first()).toBeVisible();
+  const taken = await withLogin.getByRole('link').allTextContents();
   await page.getByRole('link', { name: 'Add user' }).click();
 
   await expect(page.getByRole('heading', { name: 'Add user' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Admin/ })).toHaveCount(0); // leaders never grant Admin
   await page.getByRole('combobox', { name: 'Member' }).click();
-  // The picker shows only the leader's scope: every option is in Dwarka. Skip the test accounts
-  // (they already have logins), and give each viewport its own person: both run on one database.
-  const options = page
-    .getByRole('option')
-    .filter({ hasText: 'Dwarka Bhakti Vriksha' })
-    .filter({ hasNotText: /^(Member|Leader) \(/ });
-  const choice = options.nth(testInfo.project.name === 'desktop' ? 0 : 1);
-  const name = ((await choice.textContent()) ?? '').replace(/ \(.*\)$/, '');
+  // The picker shows only the leader's scope: every option is in Dwarka. Take the first person
+  // without a login; the phone run then skips the one the desktop run added (one database).
+  const options = page.getByRole('option').filter({ hasText: 'Dwarka Bhakti Vriksha' });
+  await expect(options.first()).toBeVisible();
+  const names = (await options.allTextContents()).map((o) => o.replace(/ \(.*\)$/, ''));
+  const index = names.findIndex((n) => !taken.includes(n));
+  const name = names[index] ?? '';
+  const choice = options.nth(index);
   await choice.click();
   const email = `e2e-${testInfo.project.name}@iwapp.test`;
   await page.getByRole('textbox', { name: 'Login email' }).fill(email);
@@ -200,7 +203,7 @@ test('journey 6: a member withdraws consent and their leader stops seeing their 
   await expect(page.getByText(/Consent withdrawn/)).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await signInAs(page, 'BV leader (Dwarka)');
   await openMenu(page);
   await page

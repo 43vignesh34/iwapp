@@ -12,8 +12,7 @@ const KIND_LABEL: Record<UnitKind, string> = {
 };
 
 function roleLabel(kind: UnitKind, role: UnitMember['role']): string {
-  if (role === 'leader') return LEADER_TITLE[kind];
-  return role === 'co_leader' ? 'Co-leader' : 'Member';
+  return role === 'leader' ? LEADER_TITLE[kind] : 'Member';
 }
 
 /**

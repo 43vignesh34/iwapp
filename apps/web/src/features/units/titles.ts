@@ -6,8 +6,3 @@ export const LEADER_TITLE: Record<UnitKind, string> = {
   sector: 'Sector-Servant',
   bhakti_vriksha: 'Servant-Leader',
 };
-
-/** "Circle-Servant", or "Co-leader" for a co-leader (the spec gives co-leaders no title). */
-export function leadershipTitle(kind: UnitKind, role: 'leader' | 'co_leader'): string {
-  return role === 'leader' ? LEADER_TITLE[kind] : 'Co-leader';
-}

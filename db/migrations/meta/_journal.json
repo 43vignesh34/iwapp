@@ -71,6 +71,13 @@
       "when": 1798043807792,
       "tag": "0009_consent_and_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798865894996,
+      "tag": "0010_several_leaders",
+      "breakpoints": true
     }
   ]
 }

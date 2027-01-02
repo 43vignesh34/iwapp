@@ -1,6 +1,6 @@
 import type { MemberSummary } from '@iwapp/shared';
 import { Text } from '@mantine/core';
-import { leadershipTitle } from '../units/titles';
+import { LEADER_TITLE } from '../units/titles';
 
 /**
  * The member list's Unit column. First line: their Bhakti Vriksha, or, for someone in no BV
@@ -19,7 +19,7 @@ export function UnitCell({ member }: { member: Pick<MemberSummary, 'bhaktiVriksh
       <Text>{bhaktiVriksha ?? leads?.name}</Text>
       {leads && (
         <Text size="sm" c="dimmed">
-          {leadershipTitle(leads.kind, leads.role)}
+          {LEADER_TITLE[leads.kind]}
           {bhaktiVriksha && ledElsewhere ? `, ${leads.name}` : ''}
         </Text>
       )}

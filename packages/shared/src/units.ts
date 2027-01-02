@@ -11,8 +11,8 @@ export const UnitSummarySchema = z.object({
   /** The circle above a sector, or the sector above a BV. Null for circles (the roots). */
   parentId: z.uuid().nullable(),
   parentName: z.string().nullable(),
-  /** The unit's active leader. Every unit should have one (ADR 0013); null means bad data. */
-  leaderName: z.string().nullable(),
+  /** The unit's active leaders, by name. Always at least one (ADR 0026); empty means bad data. */
+  leaderNames: z.array(z.string()),
   /** Roll-up: distinct active members of this unit and every unit below it. */
   memberCount: z.number().int().nonnegative(),
 });
@@ -35,7 +35,7 @@ export type UnitListResponse = z.infer<typeof UnitListResponseSchema>;
 export const UnitMemberSchema = z.object({
   personId: z.uuid(),
   displayName: z.string(),
-  role: z.enum(['member', 'leader', 'co_leader']),
+  role: z.enum(['member', 'leader']),
 });
 export type UnitMember = z.infer<typeof UnitMemberSchema>;
 

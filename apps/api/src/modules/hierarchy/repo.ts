@@ -2,14 +2,14 @@ import { membership, type DbOrTx } from '@iwapp/db';
 import { sql } from 'drizzle-orm';
 
 /**
- * Every unit a person leads (as leader or co-leader), plus every unit below those, at any depth.
+ * Every unit a person leads (as one of its leaders), plus every unit below those, at any depth.
  * This is a leader's SCOPE (spec §6): the members they may see and manage.
  *
  * A recursive CTE has two parts joined by UNION:
- *   1. the anchor: units where this person currently has a leader/co-leader membership;
+ *   1. the anchor: units where this person is currently a leader;
  *   2. the recursive step: children of any unit already found. Postgres repeats step 2 until it
  *      finds nothing new. UNION (not UNION ALL) drops duplicates, so overlapping leaderships
- *      (say, a circle leader who also co-leads one of its BVs) can't produce repeats or loops.
+ *      (say, a circle leader who also leads one of its BVs) can't produce repeats or loops.
  *
  * The Program Director and Supervising Preacher (leadership_post, ADR 0013) sit above the tree,
  * so the anchor also takes every root unit (every circle) when the person holds an active post.
@@ -22,7 +22,7 @@ export async function scopeUnitIds(db: DbOrTx, personId: string): Promise<string
       FROM org_unit u
       JOIN membership m ON m.unit_id = u.id
       WHERE m.person_id = ${personId}
-        AND m.role IN ('leader', 'co_leader')
+        AND m.role = 'leader'
         AND m.end_date IS NULL
         AND u.active
       UNION
@@ -51,7 +51,7 @@ export interface UnitRow {
   name: string;
   parentId: string | null;
   parentName: string | null;
-  leaderName: string | null;
+  leaderNames: string[];
   memberCount: number;
 }
 
@@ -62,7 +62,7 @@ export interface UnitRow {
  * member_count is a ROLL-UP: a circle counts the members of every BV below it. The recursive
  * CTE `below` pairs each unit with itself and all its descendants (the same idea as
  * scopeUnitIds, run for every unit at once). COUNT(DISTINCT) stops a person who is both a
- * sector co-leader and a BV member from being counted twice.
+ * member of a BV and of the sector above it from being counted twice.
  */
 export async function listUnits(db: DbOrTx, onlyUnitId?: string): Promise<UnitRow[]> {
   const filter = onlyUnitId === undefined ? sql`true` : sql`u.id = ${onlyUnitId}::uuid`;
@@ -73,7 +73,7 @@ export async function listUnits(db: DbOrTx, onlyUnitId?: string): Promise<UnitRo
     name: string;
     parent_id: string | null;
     parent_name: string | null;
-    leader_name: string | null;
+    leader_names: string[];
     member_count: number;
   }>(sql`
     WITH RECURSIVE below AS (
@@ -93,12 +93,17 @@ export async function listUnits(db: DbOrTx, onlyUnitId?: string): Promise<UnitRo
     )
     SELECT u.id, u.kind, u.name, u.parent_id,
            p.name AS parent_name,
-           lp.display_name AS leader_name,
+           -- A subquery, not a join: a unit with three leaders must still be one row.
+           ARRAY(
+             SELECT lp.display_name
+             FROM membership lm
+             JOIN person lp ON lp.id = lm.person_id
+             WHERE lm.unit_id = u.id AND lm.role = 'leader' AND lm.end_date IS NULL
+             ORDER BY lp.display_name, lp.id
+           ) AS leader_names,
            COALESCE(c.member_count, 0) AS member_count
     FROM org_unit u
     LEFT JOIN org_unit p ON p.id = u.parent_id
-    LEFT JOIN membership lm ON lm.unit_id = u.id AND lm.role = 'leader' AND lm.end_date IS NULL
-    LEFT JOIN person lp ON lp.id = lm.person_id
     LEFT JOIN counts c ON c.root_id = u.id
     WHERE u.active AND ${filter}
     ORDER BY CASE u.kind WHEN 'circle' THEN 0 WHEN 'sector' THEN 1 ELSE 2 END,
@@ -110,7 +115,7 @@ export async function listUnits(db: DbOrTx, onlyUnitId?: string): Promise<UnitRo
     name: r.name,
     parentId: r.parent_id,
     parentName: r.parent_name,
-    leaderName: r.leader_name,
+    leaderNames: r.leader_names,
     memberCount: r.member_count,
   }));
 }
@@ -118,12 +123,12 @@ export async function listUnits(db: DbOrTx, onlyUnitId?: string): Promise<UnitRo
 export interface UnitMemberRow {
   personId: string;
   displayName: string;
-  role: 'member' | 'leader' | 'co_leader';
+  role: 'member' | 'leader';
 }
 
 /**
- * One page of a unit's active members (direct members only, any unit role), leader first,
- * then co-leaders, then members, each by display name. Keyset pagination on
+ * One page of a unit's active members (direct members only), leaders first, then
+ * members, each by display name. Keyset pagination on
  * (role rank, display_name, person_id), same idea as the member list (ADR 0012).
  *
  * SELECTS ONLY BASIC DETAILS: this backs a screen every signed-in user can open (ADR 0015).
@@ -149,12 +154,12 @@ export async function listUnitMembers(
       -- a 'member' of the same BV, and would otherwise appear twice).
       SELECT DISTINCT ON (p.id)
              p.id AS person_id, p.display_name, m.role,
-             CASE m.role WHEN 'leader' THEN 0 WHEN 'co_leader' THEN 1 ELSE 2 END AS rank
+             CASE m.role WHEN 'leader' THEN 0 ELSE 1 END AS rank
       FROM membership m
       JOIN person p ON p.id = m.person_id
       WHERE m.unit_id = ${unitId}::uuid
         AND m.end_date IS NULL
-        AND m.role IN ('member', 'leader', 'co_leader')
+        AND m.role IN ('member', 'leader')
         AND p.status <> 'archived' -- archived people leave every list (ADR 0021)
       ORDER BY p.id, rank
     ) AS rows
@@ -211,12 +216,12 @@ export async function addUnitMember(
   });
 }
 
-/** Does this person lead or co-lead any unit, or hold a leadership post, right now? */
+/** Does this person lead any unit, or hold a leadership post, right now? */
 export async function leadsAnything(db: DbOrTx, personId: string): Promise<boolean> {
   const result = await db.execute<{ leads: boolean }>(sql`
     SELECT EXISTS (
       SELECT 1 FROM membership
-      WHERE person_id = ${personId}::uuid AND end_date IS NULL AND role IN ('leader', 'co_leader')
+      WHERE person_id = ${personId}::uuid AND end_date IS NULL AND role = 'leader'
     ) OR EXISTS (
       SELECT 1 FROM leadership_post WHERE person_id = ${personId}::uuid AND end_date IS NULL
     ) AS leads

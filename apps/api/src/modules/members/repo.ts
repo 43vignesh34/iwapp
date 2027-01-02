@@ -143,16 +143,14 @@ export async function listMembers(db: DbOrTx, filter: ListFilter) {
       leads: sql<{
         name: string;
         kind: 'circle' | 'sector' | 'bhakti_vriksha';
-        role: 'leader' | 'co_leader';
       } | null>`(
-        select json_build_object('name', u.name, 'kind', u.kind, 'role', m.role)
+        select json_build_object('name', u.name, 'kind', u.kind)
         from ${membership} m
         join ${orgUnit} u on u.id = m.unit_id
         where m.person_id = ${person.id}
           and m.end_date is null
-          and m.role in ('leader', 'co_leader')
+          and m.role = 'leader'
         order by case u.kind when 'circle' then 0 when 'sector' then 1 else 2 end,
-                 case m.role when 'leader' then 0 else 1 end,
                  u.name
         limit 1
       )`,
@@ -169,12 +167,11 @@ export async function findPerson(db: DbOrTx, id: string) {
   return row;
 }
 
-type UnitRole = 'member' | 'leader' | 'co_leader';
+type UnitRole = 'member' | 'leader';
 /** The membership_role enum also has group roles (owner, facilitator). Unit memberships can't
  *  hold them: CHECK membership_unit_role. TypeScript can't see CHECK constraints, so we narrow
  *  here explicitly instead of casting. */
-const isUnitRole = (role: string): role is UnitRole =>
-  role === 'member' || role === 'leader' || role === 'co_leader';
+const isUnitRole = (role: string): role is UnitRole => role === 'member' || role === 'leader';
 
 export async function unitsOf(db: DbOrTx, personId: string) {
   const rows = await db

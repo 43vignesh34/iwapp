@@ -39,9 +39,12 @@ describe('GET /api/v1/units', () => {
     expect(order.indexOf('bhakti_vriksha')).toBe(12);
   });
 
-  it('every unit names its parent and its leader (ADR 0013: never vacant)', async () => {
-    for (const u of await unitsFor('admin')) {
-      expect(u.leaderName, u.name).not.toBeNull();
+  it('every unit appears once, naming its parent and its leaders (ADR 0026: never vacant)', async () => {
+    const units = await unitsFor('admin');
+    expect(new Set(units.map((u) => u.id)).size).toBe(units.length);
+    expect(units.some((u) => u.leaderNames.length > 1)).toBe(true);
+    for (const u of units) {
+      expect(u.leaderNames.length, u.name).toBeGreaterThan(0);
       expect(u.parentName === null, u.name).toBe(u.kind === 'circle');
     }
   });
@@ -99,12 +102,14 @@ describe('GET /api/v1/units/{id}/members', () => {
     expect(res.body).not.toMatch(/phone|email|locality|legalName|@example\.com|\+91/);
   });
 
-  it('lists the leader first, once, even though they are also a member of the BV', async () => {
+  it('lists the leaders first, each once, even though they are also members of the BV', async () => {
     const dwarka = await unitNamed('Dwarka Bhakti Vriksha');
     const items = (await membersOf('member', dwarka.id, '?limit=100')).json<UnitMembersResponse>()
       .items;
+    const leaders = items.filter((i) => i.role === 'leader');
+    expect(items.slice(0, leaders.length)).toEqual(leaders);
     // "Test BV Leader": the seed uses the last word as the display name.
-    expect(items[0]).toMatchObject({ displayName: 'Leader', role: 'leader' });
+    expect(leaders.map((l) => l.displayName)).toContain('Leader');
     const ids = items.map((i) => i.personId);
     expect(new Set(ids).size).toBe(ids.length);
   });

@@ -22,16 +22,16 @@ describe('UnitCell (the Unit column)', () => {
   });
 
   it('shows a Circle-Servant who is in no BV the circle they lead, with their title', () => {
-    expect(
-      textOf({ bhaktiVriksha: null, leads: { name: 'Circle 1', kind: 'circle', role: 'leader' } }),
-    ).toBe('Circle 1Circle-Servant');
+    expect(textOf({ bhaktiVriksha: null, leads: { name: 'Circle 1', kind: 'circle' } })).toBe(
+      'Circle 1Circle-Servant',
+    );
   });
 
   it("shows a BV's own leader the BV once, with the title under it", () => {
     expect(
       textOf({
         bhaktiVriksha: 'Dwarka Bhakti Vriksha',
-        leads: { name: 'Dwarka Bhakti Vriksha', kind: 'bhakti_vriksha', role: 'leader' },
+        leads: { name: 'Dwarka Bhakti Vriksha', kind: 'bhakti_vriksha' },
       }),
     ).toBe('Dwarka Bhakti VrikshaServant-Leader');
   });
@@ -40,9 +40,9 @@ describe('UnitCell (the Unit column)', () => {
     expect(
       textOf({
         bhaktiVriksha: 'Puri Bhakti Vriksha',
-        leads: { name: 'Sector 1.2', kind: 'sector', role: 'co_leader' },
+        leads: { name: 'Sector 1.2', kind: 'sector' },
       }),
-    ).toBe('Puri Bhakti VrikshaCo-leader, Sector 1.2');
+    ).toBe('Puri Bhakti VrikshaSector-Servant, Sector 1.2');
   });
 
   it('says "No unit" when they are in no BV and lead nothing', () => {

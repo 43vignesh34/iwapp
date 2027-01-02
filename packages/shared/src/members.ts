@@ -48,13 +48,11 @@ export const MemberSummarySchema = z.object({
   status: PersonStatusSchema,
   /** The person's current Bhakti Vriksha, if any. */
   bhaktiVriksha: z.string().nullable(),
-  /** The highest unit they currently lead (circle > sector > BV; leader before co-leader), if
-   *  any. Lets the list show a Circle-Servant who belongs to no BV. */
+  /** The highest unit they currently lead (circle > sector > BV), if any. Lets the list show a Circle-Servant who belongs to no BV. */
   leads: z
     .object({
       name: z.string(),
       kind: UnitKindSchema,
-      role: z.enum(['leader', 'co_leader']),
     })
     .nullable(),
 });
@@ -83,7 +81,7 @@ export const MemberUnitSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   kind: z.enum(['sector', 'circle', 'bhakti_vriksha']),
-  role: z.enum(['member', 'leader', 'co_leader']),
+  role: z.enum(['member', 'leader']),
 });
 
 export const MemberDetailSchema = z.object({

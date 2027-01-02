@@ -18,7 +18,7 @@ import { useMe } from '../auth/api';
 import { MemberEditForm } from './MemberEditForm';
 import { PrivacyPanel } from './PrivacyPanel';
 
-const ROLE_LABEL = { member: 'Member', leader: 'Leader', co_leader: 'Co-leader' } as const;
+const ROLE_LABEL = { member: 'Member', leader: 'Leader' } as const;
 const GENDER_LABEL = { male: 'Male', female: 'Female' } as const;
 
 function Field({

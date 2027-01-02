@@ -116,7 +116,7 @@ export function generate({ size, seed }: GenerateOptions): SeedData {
   // 3. BV memberships: ~85% of people belong to exactly one BV.
   const memberships: SeedMembership[] = [];
   const membersOf = new Map<string, SeedPerson[]>(bvs.map((bv) => [bv.id, []]));
-  const join = (p: SeedPerson, unit: SeedOrgUnit, role: 'member' | 'leader' | 'co_leader') => {
+  const join = (p: SeedPerson, unit: SeedOrgUnit, role: 'member' | 'leader') => {
     memberships.push({
       id: newId(),
       personId: p.id,
@@ -151,7 +151,8 @@ export function generate({ size, seed }: GenerateOptions): SeedData {
     membersOf.get(bv.id)?.push(p);
   }
 
-  // 4. Leaders: every unit gets one, drawn from the people under it. Half the BVs get a co-leader.
+  // 4. Leaders: every unit gets one, drawn from the people under it. Half the BVs get a
+  //    second one (ADR 0026: a unit may have several leaders).
   const isTestPerson = (p: SeedPerson) => Object.values(testPeople).includes(p);
   for (const bv of bvs) {
     // Leaders come from generated people only; Dwarka already has the test BV leader.
@@ -160,8 +161,8 @@ export function generate({ size, seed }: GenerateOptions): SeedData {
     );
     const [first, second] = candidates;
     if (!ledByTestUser.has(bv.id) && first) join(first, bv, 'leader');
-    const coLeader = ledByTestUser.has(bv.id) ? first : second;
-    if (coLeader && faker.datatype.boolean(0.5)) join(coLeader, bv, 'co_leader');
+    const another = ledByTestUser.has(bv.id) ? first : second;
+    if (another && faker.datatype.boolean(0.5)) join(another, bv, 'leader');
   }
   const activeUnder = (unit: SeedOrgUnit) =>
     bvs
@@ -202,7 +203,8 @@ export function generate({ size, seed }: GenerateOptions): SeedData {
     },
   ];
 
-  // 6. App users: only the test accounts. Real users are invited by an admin (T7).
+  // 6. App users: the test accounts, and every generated leader, because only someone who has
+  //    signed in may lead (ADR 0026).
   const appUsers: SeedAppUser[] = Object.entries(TEST_USERS).map(([key, u]) => ({
     id: newId(),
     personId: testPeople[key as keyof typeof TEST_USERS].id,
@@ -210,6 +212,19 @@ export function generate({ size, seed }: GenerateOptions): SeedData {
     isAdmin: key === 'admin',
     status: 'active' as const,
   }));
+  const withLogin = new Set(appUsers.map((u) => u.personId));
+  for (const m of memberships) {
+    if (m.role !== 'leader' || withLogin.has(m.personId)) continue;
+    withLogin.add(m.personId);
+    appUsers.push({
+      id: newId(),
+      personId: m.personId,
+      email: `leader-login-${String(appUsers.length)}@example.com`,
+      isAdmin: false,
+      status: 'active',
+      lastLoginAt: new Date('2026-12-01T06:00:00Z'),
+    });
+  }
 
   return { orgUnits, people, memberships, leadershipPosts, appUsers };
 }
