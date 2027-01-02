@@ -409,4 +409,28 @@ test('journey 8: a stranger asks for access, and a BV leader approves (ADR 0025)
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await expect(page.getByText('Dwarka Bhakti Vriksha')).toBeVisible();
   await expect(page.getByText(/Consent given .*\(online\)/)).toBeVisible();
+  await signOut(page);
+
+  // H41, H42: an admin makes them a leader of another BV. Dwarka's leader is told, and marks it read.
+  await signInAs(page, 'Admin');
+  await page.goto('/units');
+  await page.getByRole('tab', { name: /Bhakti Vrikshas/ }).click();
+  await page.getByRole('link', { name: 'Puri Bhakti Vriksha' }).click();
+  await page.getByRole('button', { name: 'Add leader' }).click();
+  await pickLeader(page, 'Leader', name);
+  await dialog.getByRole('button', { name: 'Add leader' }).click();
+  await expect(dialog).toBeHidden();
+  await signOut(page);
+
+  await signInAs(page, 'BV leader (Dwarka)');
+  await page.goto('/requests');
+  const notices = page.getByRole('region', { name: 'Notices' });
+  await expect(notices).toContainText(
+    `${name} left Dwarka Bhakti Vriksha to lead Puri Bhakti Vriksha.`,
+  );
+  await expectAccessible(page);
+  // Only this one: other journeys promote Dwarka members too, so more notices may remain.
+  const read = notices.getByRole('button', { name: `Mark as read: ${name}` });
+  await read.click();
+  await expect(read).toBeHidden();
 });

@@ -1,6 +1,6 @@
 import type { AccountRequest, ApplicantState, DuplicatesResponse } from '@iwapp/shared';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -113,6 +113,7 @@ function answerApi(matches: DuplicatesResponse['items'], refuse?: () => Response
     http.get('*/api/v1/account-requests', () =>
       HttpResponse.json({ items, nextCursor: null, total: items.length }),
     ),
+    http.get('*/api/v1/notices', () => HttpResponse.json({ items: [] })),
     http.get('*/api/v1/members/duplicates', () => HttpResponse.json({ items: matches })),
     http.get('*/api/v1/members/:id', () => HttpResponse.json(memberDetail())),
     http.post('*/api/v1/account-requests/:id/:action', async ({ params, request }) => {
@@ -181,6 +182,35 @@ describe('the Requests page', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Decline' }));
     expect(await screen.findByText('Nobody is asking for access right now.')).toBeInTheDocument();
     expect(sent).toEqual([['decline', null]]);
+  });
+
+  it('H42: shows a notice, counts it in the menu, and drops it once read', async () => {
+    answerApi([]);
+    let items = [
+      {
+        id: id(80),
+        person: { id: id(81), displayName: 'Madhava' },
+        from: DWARKA,
+        to: { id: id(2), name: 'Puri' },
+        createdAt: '2027-01-02T08:00:00.000Z',
+      },
+    ];
+    server.use(
+      http.get('*/api/v1/notices', () => HttpResponse.json({ items })),
+      http.post('*/api/v1/notices/:id/read', () => {
+        items = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    open('/requests');
+    const notices = await screen.findByRole('region', { name: 'Notices' });
+    expect(notices).toHaveTextContent('Madhava left Dwarka to lead Puri.');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: /Requests/ })).toHaveTextContent('2 waiting');
+    await press('Mark as read: Madhava');
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Notices' })).toBeNull();
+    });
   });
 
   it('says so when someone else answered first', async () => {

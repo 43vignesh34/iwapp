@@ -103,7 +103,7 @@ Status legend:
 | Hierarchy explorer screen | ◐ | **Built (ADR 0015):** Units screen for everyone, one tab each for circles, sectors and BVs, with leader and counts; each unit opens its members (names and roles). **Missing:** the two leadership posts at the top, drill-down to members |
 | Family graph view (Cytoscape.js) | ⬜ | Cytoscape is a new dependency: ask first |
 | ~~Groups list and detail screens~~ | ❌ | Dropped (ADR 0027) |
-| **Scope change (ADR 0025):** account requests: request access, approve by linking or creating, limits on repeat requests | 🚧 | `specs/features/member-requests.md`. Master spec amended 2026-12-31 (§1 D2, §6 sign-in and permissions, §5 `member_request`). Repeat-request limits wait on **Q5**; until then a declined request is deleted (ADR 0028) |
+| **Scope change (ADR 0025):** account requests: request access, approve by linking or creating, limits on repeat requests | ◐ | **Built:** PRs #46 to #49 (`specs/features/member-requests.md`). **Missing:** repeat-request limits. Master spec amended 2026-12-31 (§1 D2, §6 sign-in and permissions, §5 `member_request`). Repeat-request limits wait on **Q5**; until then a declined request is deleted (ADR 0028) |
 | **Scope change (ADR 0025):** BV move requests, approvals, leader swap, past members (journey 8) | 📝 | `specs/features/member-requests.md`. Needs handover (C1, done) and the Requests page (C6). Group joins dropped (ADR 0027) |
 
 ### M3 Engagement
@@ -172,12 +172,12 @@ Status legend:
 | **B5** | Audit view (`GET /audit`, screen). **Progress:** ✅ done (B5 PR) | M1 | — |
 | **B6** | Faro in the web app. **Progress:** ✅ done (B6 PR); needs `FARO_URL` set to send data | M1 (ADR 0006) | — |
 | — | **M1 complete** | | |
-| **C1** | Hierarchy API: units tree, create with leader, handover, rename, move, archive (journeys 1, 7). **Built:** PRs #39 to #43 (`specs/features/manage-hierarchy.md`, ADR 0026). The notice to a BV whose member is promoted waits for the Requests page (C6). Left out: unarchive, moving a sector, the two posts | M2 | A0 |
+| **C1** | Hierarchy API: units tree, create with leader, handover, rename, move, archive (journeys 1, 7). **Built:** PRs #39 to #43 (`specs/features/manage-hierarchy.md`, ADR 0026). The notice to a BV whose member is promoted was built with the Requests page (C6). Left out: unarchive, moving a sector, the two posts | M2 | A0 |
 | **C2** | Hierarchy explorer screen. **Progress:** Units screen built early (PR #10); posts at the top and drill-down still to do | M2 | C1 |
 | ~~**C3**~~ | ~~Groups + group memberships with history~~ Dropped (ADR 0027) | — | — |
 | **C4** | Family links + family panel; complete journey 4 | M2 | B3 |
 | **C5** | Family graph view (Cytoscape: dependency approval) | M2 | C4 |
-| **C6** | Account requests (ADR 0025, `specs/features/member-requests.md`). Scope change from the 2026-12-30 review. Repeat-request limits wait on Q5; until then a declined request is deleted (ADR 0028) | M2 (scope change) | A2, B3, B4 |
+| **C6** | Account requests (ADR 0025, `specs/features/member-requests.md`). Scope change from the 2026-12-30 review. **Built:** PRs #46 to #49, with the promotion notice left over from C1 (H42). Repeat-request limits wait on Q5; until then a declined request is deleted (ADR 0028) | M2 (scope change) | A2, B3, B4 |
 | **C7** | BV move requests, leader swap, past members (journey 8) | M2 (scope change) | C1, C6 |
 | — | **M2 complete** | | |
 | **D1** | Courses, sessions, attendance grid, engagement (journey 3) | M3 | C1 |

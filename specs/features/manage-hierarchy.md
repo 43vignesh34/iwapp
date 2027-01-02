@@ -1,6 +1,6 @@
 # Feature spec: Manage the hierarchy (M2 C1)
 
-- **Status:** Built (PRs #39 to #43). Waiting for other increments: H33 (C7) and H42 (the Requests page, C6).
+- **Status:** Built (PRs #39 to #43; H42 with C6, PR #49). Waiting for another increment: H33 (C7).
 - **Date:** 2027-01-01
 - **Roadmap:** C1 (M2). Viewing units is already built (ADR 0015).
 - **Parent spec:** master spec §3 Hierarchy, journeys 1 and 7; §5 `org_unit`, `membership`; §6 Permissions ("Manage hierarchy and groups"); §7 conventions. ADRs 0013, 0016.
@@ -102,7 +102,7 @@ Every rule here was stated by the developer, or comes from the source named besi
 4. **Leader rule:** `org_unit_requires_leader` fails at commit. The API must turn that into a clear error (ADR 0016).
 5. **Seed data:** sector and circle leaders are picked from BV members, so the same person may lead a BV and a sector. That's allowed. But generated leaders have **no login**, which breaks the login rule, so the seed must change.
 6. **Choosing any member:** leaders can only search people in their own scope today. Choosing a new leader needs a wider search that shows basic details only, like the duplicate check (ADR 0022).
-7. **The notice:** the Requests page comes with C6 and C7, after C1, so the notice can't be shown until then.
+7. **The notice:** the Requests page comes with C6 and C7, after C1, so the notice couldn't be shown until then. *Built with C6:* marking a notice as read deletes that leader's copy.
 8. **16 rounds:** the app doesn't record chanting yet. Progress indicators are D2 (M3), after C1.
 
 ## Out of scope (not in C1)

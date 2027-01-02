@@ -1,6 +1,6 @@
 # Feature spec: Member-initiated requests (account, BV move)
 
-- **Status:** Accepted (ADRs 0025 to 0028). Account requests (C6) are being built; BV moves (C7) aren't.
+- **Status:** Accepted (ADRs 0025 to 0028). Account requests (C6) are built (PRs #46 to #49), except the repeat-request limits; BV moves (C7) aren't.
 - **Date:** 2026-12-31
 - **Origin:** review feedback, 2026-12-30: "the load on the admin should reduce; members start things, admins approve and move things around". The decisions below were made by the developer in that design discussion.
 - **Roadmap:** no increment covers this yet, so it is a **scope change**. BV moves and group joins depend on M2 (groups, memberships with history). Account requests could come earlier.

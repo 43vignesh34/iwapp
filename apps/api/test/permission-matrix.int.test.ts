@@ -375,6 +375,20 @@ export const MATRIX: MatrixRow[] = [
   },
   {
     method: 'GET',
+    route: '/api/v1/notices',
+    url: () => '/api/v1/notices',
+    // Everyone gets their own list, which is empty for anyone who leads nothing (ADR 0026).
+    expect: ALL_SIGNED_IN(200),
+  },
+  {
+    method: 'POST',
+    route: '/api/v1/notices/{id}/read',
+    url: () => '/api/v1/notices/00000000-0000-7000-8000-000000000000/read',
+    // Nobody but its recipient can tell a notice exists: notices.int.test.ts checks the 204.
+    expect: ALL_SIGNED_IN(404),
+  },
+  {
+    method: 'GET',
     route: '/api/v1/units/{id}/members',
     url: (fx) => `/api/v1/units/${fx.dwarkaUnitId}/members`,
     // Everyone signed in, even a leader of another BV: basic details only (ADR 0015).

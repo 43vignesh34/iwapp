@@ -28,7 +28,7 @@ export function PrivacyNoticeText() {
       </Title>
       <Text>
         Your name and locality, and, only if you or your leader add them: contact details, personal
-        details, work, spiritual details, your units and groups, and notes from your leaders.
+        details, work, spiritual details, your units, and notes from your leaders.
       </Text>
       <Title order={3} size="h4">
         Your choices and rights
