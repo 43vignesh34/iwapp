@@ -1,5 +1,7 @@
 # Questions for my guide
 
+Optional: nothing is waiting on these. Ask when it's convenient.
+
 1. Can a BV have several leaders with equal responsibility, or is there one main leader with others who help?
 
    Answer:

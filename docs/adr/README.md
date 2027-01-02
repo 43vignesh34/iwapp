@@ -29,3 +29,4 @@ Each ADR records one decision: the context, what we decided and what follows fro
 | [0023](0023-consent-and-visibility.md)              | Consent and field visibility                                           | Accepted |
 | [0024](0024-minors-and-guardians.md)                | Minors and guardians                                                   | Accepted |
 | [0025](0025-member-initiated-requests.md)           | Member-initiated requests: account, BV move, group join                | Accepted |
+| [0026](0026-several-leaders-per-unit.md)            | Several leaders per unit, and who manages the hierarchy                | Accepted |

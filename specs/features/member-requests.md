@@ -12,7 +12,7 @@ Members start their own requests. Leaders handle most approvals, and admins step
 
 ## Changes decided on 2027-01-01 (not yet worked into the rules below)
 
-A unit can now have several leaders and there are no co-leaders (`manage-hierarchy.md`). Where the rules below disagree with this list, this list wins. ADR 0025 and the master spec need the same changes.
+A unit can now have several leaders and there are no co-leaders (`manage-hierarchy.md`). Where the rules below disagree with this list, this list wins. ADR 0026 records them, and the master spec is amended.
 
 - **Approving a member's move:** one leader from **each** BV must approve. If a BV has several leaders, the first one to answer decides for that BV:
   - If they approve, that BV has approved.

@@ -1,6 +1,6 @@
 # Feature spec: Manage the hierarchy (M2 C1)
 
-- **Status:** Draft. Waiting on answers from the developer's guide (see "OPEN").
+- **Status:** Ready to build. Not built.
 - **Date:** 2027-01-01
 - **Roadmap:** C1 (M2). Viewing units is already built (ADR 0015).
 - **Parent spec:** master spec §3 Hierarchy, journeys 1 and 7; §5 `org_unit`, `membership`; §6 Permissions ("Manage hierarchy and groups"); §7 conventions. ADRs 0013, 0016.
@@ -13,7 +13,7 @@ The two posts get only this, approving moves, and approving account requests (`m
 
 ## Rules
 
-Every rule here was stated by the developer, or comes from the source named beside it. Anything undecided is under "OPEN".
+Every rule here was stated by the developer, or comes from the source named beside it. Anything undecided is left out (see "Out of scope").
 
 ### Create
 
@@ -25,11 +25,11 @@ Every rule here was stated by the developer, or comes from the source named besi
   - Someone who has never signed in can't be appointed.
   - Someone whose login is disabled can't be appointed until it's enabled again.
 - Nobody can become a leader without being a member first. A registered profile is enough to count as a member; they don't have to be in a BV.
-- A BV leader should chant 16 rounds of the Hare Krishna maha-mantra. The app doesn't check this for now (see "OPEN").
+- A BV leader should chant 16 rounds of the Hare Krishna maha-mantra. The app doesn't check this for now (see "Out of scope").
 - The leader must not already lead another unit of the same kind: a BV leader can't lead two BVs, a sector leader two sectors, or a circle leader two circles.
 - One person **can** lead at two levels at once, for example a BV and a sector. To be revisited later.
 - If the person chosen to lead a new BV belongs to another BV, they leave that BV automatically.
-- There are **no co-leaders**. Any circle, sector or BV can have several leaders instead (see "Conflicts with the master spec").
+- There are **no co-leaders**. Any circle, sector or BV can have several leaders instead (ADR 0026).
 - A BV's leader is also a member of that BV, and is included in its member count.
 
 ### Rename
@@ -40,7 +40,7 @@ Every rule here was stated by the developer, or comes from the source named besi
 ### Move
 
 - A BV can move to another sector. Its leaders and members move with it.
-- Moving a whole sector to another circle is **not decided**: the developer will ask (see "OPEN").
+- Moving a whole sector to another circle is not part of C1.
 - **If the move leaves the old sector with no BVs, the admin is asked whether to keep the sector or archive it.** If that leaves the circle empty, they are asked the same about the circle.
 - The move and any archiving are saved in one transaction (master spec §4).
 - A sector or circle that is kept still needs its leader (ADR 0016).
@@ -51,13 +51,12 @@ Every rule here was stated by the developer, or comes from the source named besi
 - A BV that shuts down is archived, not deleted. Its history is kept (master spec §5).
 - Its members and leaders lose their membership of that BV.
 - Archiving a sector that still has active BVs archives those BVs too. The sector's own leaders lose their role as well.
-- What the admin sees before archiving a sector with BVs in it: to be decided later by the developer.
 - If the last BV in a sector shuts down, the admin is offered the option to shut down the sector as well. If they say no, the sector is left as it is.
-- A BV archived by mistake can be unarchived.
+- A BV archived by mistake should be possible to unarchive, like a chat in WhatsApp. That comes later (see "Out of scope").
 
 ### Hand over
 
-- **Only the leader changes.**
+- **Only the leader changes.** The old leader is still a member of the BV.
 - The old leader's role ends and the new one's starts in one step, so a handover leaves no gap. History shows both (journey 7).
 - Two BVs swapping leaders comes with move requests (C7, ADR 0025).
 
@@ -82,7 +81,7 @@ Every rule here was stated by the developer, or comes from the source named besi
 - If someone else changed the unit first, the admin is told to reload (`If-Match`).
 - Retrying a create doesn't make a second unit (`Idempotency-Key`).
 
-## Conflicts with the master spec (need an ADR and an amendment)
+## Changes to the master spec (ADR 0026)
 
 "Several leaders, no co-leaders" changes items 1 to 6. Wider rights for the two posts and for BV leaders change item 7.
 
@@ -105,29 +104,15 @@ Every rule here was stated by the developer, or comes from the source named besi
 7. **The notice:** the Requests page comes with C6 and C7, after C1, so the notice can't be shown until then.
 8. **16 rounds:** the app doesn't record chanting yet. Progress indicators are D2 (M3), after C1.
 
-## OPEN
+## Out of scope (not in C1)
 
-**For the guide** ([`docs/questions-for-guide.md`](../../docs/questions-for-guide.md)):
+Left out because they aren't decided or aren't needed yet. Each can be added later.
 
-1. Several equal leaders, or one main leader with helpers? This confirms the "Several leaders" rules above.
-2. Where do a closed BV's members go?
-3. What does the old leader do after a handover?
-
-**For the developer:**
-
-- Is unarchiving part of C1, or a later piece? Still undecided for it: who comes back, a name taken since, and a sector that is archived too.
-- Does archiving a circle work like archiving a sector?
-- What does the admin see before archiving a sector with BVs in it?
-- Can units of different kinds share a name, for example a BV and a sector both called Puri?
-
-**Later, doesn't block C1:**
-
-- Moving a whole sector. C1 moves only BVs.
-- Requirements for leading a sector or circle, and the 16 rounds check.
+- Unarchiving. Until then, the app asks for confirmation before archiving.
+- Archiving a circle that still has active sectors: refused for now.
+- Moving a whole sector.
+- Extra requirements for leading a sector or circle, and checking the 16 rounds.
 - Appointing and handing over the Program Director and Supervising Preacher.
-
-## Out of scope
-
 - Drill-down and the leadership posts on screen (C2).
 
 ## Test scenarios
@@ -154,9 +139,9 @@ Layer: **U** = unit, **I** = integration (real Postgres), **M** = permission mat
 | H16 | Archive a BV | Archived; history kept; its members and leaders are no longer in it | I |
 | H17 | Hand over a sector | Old role ended, new one started, in one step; history shows both | I, E |
 | H18 | Hand over to someone leading the same kind of unit | Refused | I |
-| H19 | Hand over a BV | Members unchanged. The old leader waits on guide question 3 | I |
+| H19 | Hand over a BV | Members unchanged; the old leader is still a member | I |
 | H20 | Two admins edit the same unit | The second is told to reload | I |
-| H21 | Admin, Program Director and Supervising Preacher try each action; then a member and other leaders | The first three: allowed. The rest: 403, or 401 if signed out (except H38) | M |
+| H21 | Admin, Program Director and Supervising Preacher try each action; then a member and other leaders | The first three: allowed. The rest: 403, or 401 if signed out (except H38 and H40) | M |
 | H22 | Any change | One audit row in the same transaction | I |
 | H23 | New unit uses an archived unit's name | Allowed | I |
 | H24 | A BV leader is appointed to lead a sector | Allowed; they lead both | I |
@@ -177,4 +162,4 @@ Layer: **U** = unit, **I** = integration (real Postgres), **M** = permission mat
 | H41 | A Dwarka leader makes a Puri member a leader of Dwarka | Allowed without Puri's approval; they leave Puri; history shows both | I, E |
 | H42 | After H41, Puri's leaders open the Requests page | Each sees the notice until they mark it as read themselves | I, E |
 | H39 | The Program Director or Supervising Preacher grants Admin, disables an admin's login, reads the audit log or exports | 403 | M |
-| H37 | Unarchive a BV | Active again. Details undecided (see "OPEN") | I, E |
+| H37 | Archive a circle with active sectors | Refused | I |
