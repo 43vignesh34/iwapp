@@ -9,6 +9,15 @@ export function PrivacyNoticePage() {
   return (
     <Stack maw={680}>
       <Title order={2}>Privacy notice</Title>
+      <PrivacyNoticeText />
+    </Stack>
+  );
+}
+
+/** The notice without its heading, for a dialog that has its own title. */
+export function PrivacyNoticeText() {
+  return (
+    <Stack>
       <Text c="dimmed">Version {PRIVACY_NOTICE_VERSION} · draft</Text>
       <Text>
         ISKCON Whitefield keeps a record of members of the congregation so leaders can care for and

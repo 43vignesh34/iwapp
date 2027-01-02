@@ -9,6 +9,7 @@ import { BrandLogo } from '../brand/BrandLogo';
 import { Darshan } from '../brand/Darshan';
 import { MantraStrip } from '../brand/MantraStrip';
 import classes from '../brand/brand.module.css';
+import { requestKeys } from '../requests/api';
 import { signInWithGoogle, signInWithTestAccount } from './api';
 import { GoogleButton } from './GoogleButton';
 
@@ -27,11 +28,11 @@ const TEST_ACCOUNTS = [
   { value: 'other-leader@iwapp.test', label: 'BV leader (Srirangam, Circle 2)' },
   { value: 'preacher@iwapp.test', label: 'Supervising Preacher (whole tree)' },
   { value: 'admin@iwapp.test', label: 'Admin' },
+  { value: 'newcomer@iwapp.test', label: 'Someone new (no login)' },
 ];
 
 function messageFor(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.code === 'NOT_INVITED') return 'Ask your leader or an admin to add you.';
     if (error.code === 'ACCOUNT_DISABLED') return 'This account has been disabled.';
     return error.message;
   }
@@ -53,12 +54,18 @@ export function SignInPage() {
         await signIn();
         await navigate({ to: '/' });
       } catch (e) {
+        if (e instanceof ApiError && e.code === 'NOT_INVITED') {
+          // No login: they can ask for one (ADR 0025). Drop what an earlier account may have left.
+          queryClient.removeQueries({ queryKey: requestKeys.applicant });
+          await navigate({ to: '/request-access' });
+          return;
+        }
         setError(messageFor(e));
       } finally {
         setBusy(false);
       }
     },
-    [navigate],
+    [navigate, queryClient],
   );
 
   const onGoogleCredential = useCallback(
@@ -127,7 +134,7 @@ export function SignInPage() {
                 </>
               )}
               <Text ta="center" size="xs" c="dimmed">
-                For temple volunteers and leaders. Ask your Circle leader for access.
+                For temple volunteers and leaders. New here? Sign in with Google to ask for access.
               </Text>
               <Text ta="center" ff="heading" fz="lg" c="maroon.8" lang="sa-Latn">
                 {brand.greeting}

@@ -2,7 +2,7 @@ import type { Capability } from '@iwapp/shared';
 
 export interface NavItem {
   label: string;
-  to: '/members' | '/units' | '/admin/users' | '/admin/audit';
+  to: '/members' | '/units' | '/requests' | '/admin/users' | '/admin/audit';
   /** Shown only if /me lists this capability. The API still checks every request itself. */
   capability: Capability;
 }
@@ -10,6 +10,7 @@ export interface NavItem {
 const ALL_ITEMS: NavItem[] = [
   { label: 'Members', to: '/members', capability: 'members.view' },
   { label: 'Units', to: '/units', capability: 'units.view' },
+  { label: 'Requests', to: '/requests', capability: 'requests.answer' },
   { label: 'Users', to: '/admin/users', capability: 'users.manage' },
   { label: 'Audit', to: '/admin/audit', capability: 'audit.view' },
 ];

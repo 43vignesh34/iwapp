@@ -333,3 +333,80 @@ test("a BV leader adds and removes a leader; a unit's only leader can't be disab
   await expect(page.getByRole('alert')).toContainText('the only leader of Circle 1');
   await expect(page.getByText('active', { exact: true })).toBeVisible();
 });
+
+test('someone without a login asks for access, and withdraws (ADR 0025, 0028)', async ({
+  page,
+}) => {
+  await page.goto('/sign-in');
+  await page.getByRole('combobox', { name: 'Sign in as' }).click();
+  await page.getByRole('option', { name: 'Someone new (no login)' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Ask for access' })).toBeVisible();
+  await page.getByLabel('Your name').fill('Test Newcomer');
+  await page.getByLabel('Area you live in').fill('Hoodi');
+  await page.getByRole('button', { name: 'Ask for access' }).click();
+  await expect(page.getByText(/You need to agree/)).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('button', { name: 'Read the privacy notice' }).click();
+  const notice = page.getByRole('dialog', { name: 'Privacy notice' });
+  await expect(notice).toHaveCSS('opacity', '1');
+  await expectAccessible(page);
+  await notice.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('checkbox', { name: 'I agree to the privacy notice' }).check();
+  await page.getByRole('button', { name: 'Ask for access' }).click();
+  await expect(page.getByText('Your request is pending.')).toBeVisible();
+  await expectAccessible(page);
+
+  // They are still not in: the app sends them back to sign in.
+  await page.goto('/units');
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await page.getByRole('combobox', { name: 'Sign in as' }).click();
+  await page.getByRole('option', { name: 'Someone new (no login)' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Withdraw my request' }).click();
+  await expect(page.getByLabel('Your name')).toBeVisible();
+});
+
+test('journey 8: a stranger asks for access, and a BV leader approves (ADR 0025)', async ({
+  page,
+}, testInfo) => {
+  // Its own account per run, because approving is for good (desktop and phone share a database).
+  const email = `stranger-${testInfo.project.name}@iwapp.test`;
+  const name = `Stranger ${testInfo.project.name}`;
+  const signInByApi = () => page.request.post('/api/v1/auth/test-login', { data: { email } });
+  expect((await signInByApi()).status()).toBe(403);
+  await page.goto('/request-access');
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('Area you live in').fill('Hoodi');
+  await page.getByLabel('Bhakti Vriksha you attend').selectOption('Dwarka Bhakti Vriksha');
+  await page.getByRole('checkbox', { name: 'I agree to the privacy notice' }).check();
+  await page.getByRole('button', { name: 'Ask for access' }).click();
+  await expect(page.getByText('Your request is pending.')).toBeVisible();
+
+  await signInAs(page, 'BV leader (Dwarka)');
+  await openMenu(page);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await nav.getByRole('link', { name: /Requests/ }).click();
+  const request = page.getByRole('region', { name: `Request from ${name}` });
+  await expect(request).toContainText('Dwarka Bhakti Vriksha');
+  await expectAccessible(page);
+  await request.getByRole('button', { name: 'Approve' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveCSS('opacity', '1');
+  // The phone run finds the desktop run's "Stranger" as a likely match, and says it's someone new.
+  const isNew = dialog.getByRole('radio', { name: 'No, add a new member' });
+  await expect(dialog.getByText(/added as a new member|someone we already have/)).toBeVisible();
+  if (await isNew.isVisible()) await isNew.check();
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByRole('status')).toContainText(`${name} can now sign in with Google`);
+  await expectAccessible(page);
+  await signOut(page);
+
+  expect((await signInByApi()).status()).toBe(204);
+  await page.goto('/profile');
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.getByText('Dwarka Bhakti Vriksha')).toBeVisible();
+  await expect(page.getByText(/Consent given .*\(online\)/)).toBeVisible();
+});

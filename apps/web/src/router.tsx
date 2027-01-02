@@ -18,6 +18,8 @@ import { AppLayout } from './features/shell/AppLayout';
 import { AddUnitForm } from './features/units/AddUnitForm';
 import { UnitMembersPage } from './features/units/UnitMembersPage';
 import { UnitsPage } from './features/units/UnitsPage';
+import { RequestAccessPage } from './features/requests/RequestAccessPage';
+import { RequestsPage } from './features/requests/RequestsPage';
 import { AddUserForm } from './features/users/AddUserForm';
 import { UserPage } from './features/users/UserPage';
 import { UsersPage } from './features/users/UsersPage';
@@ -32,6 +34,13 @@ const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sign-in',
   component: SignInPage,
+});
+
+/** For someone Google confirmed who has no login yet, so it sits outside the signed-in app. */
+const requestAccessRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/request-access',
+  component: RequestAccessPage,
 });
 
 /** Every signed-in page sits under this layout. It checks /me BEFORE rendering anything. */
@@ -148,6 +157,15 @@ const unitRoute = createRoute({
   },
 });
 
+const requestsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/requests',
+  beforeLoad: ({ context }) => {
+    if (!context.me.capabilities.includes('requests.answer')) throw redirect({ to: '/profile' });
+  },
+  component: RequestsPage,
+});
+
 const usersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/admin/users',
@@ -223,6 +241,7 @@ const auditRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   signInRoute,
+  requestAccessRoute,
   appRoute.addChildren([
     indexRoute,
     profileRoute,
@@ -233,6 +252,7 @@ const routeTree = rootRoute.addChildren([
     unitsRoute,
     addUnitRoute,
     unitRoute,
+    requestsRoute,
     usersRoute,
     addUserRoute,
     userRoute,
