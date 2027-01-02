@@ -34,6 +34,8 @@ A profile holds everything spec §5 lists, and each person can change what they'
 
 The profile shows the fields in groups (Contact, Personal, Spiritual and work, Notes). The edit form shows only the fields the viewer may change (`editable`).
 
+Under **Units**, a Bhakti Vriksha the person leads is listed once, as Leader, not also as Member. Someone who leads a sector or circle still shows the Bhakti Vriksha they belong to.
+
 ## Tests
 
 Unit: dob/birth-year rules, leader-only field detection, the `member.updateAll` rule. Integration: member edits own fields, member refused leader-only fields, leader edits all, mismatched year and future date refused, bad WhatsApp refused, audit row. Component and E2E: in the web PR.
