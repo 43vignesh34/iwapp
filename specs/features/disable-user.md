@@ -6,6 +6,8 @@
 - **Parent spec:** master spec §5 `app_user` and `user_session`, §6 Authentication (line 229) and Permissions, §7 API conventions (`If-Match`) and "Admin: users"
 - **Decisions:** ADR 0018. Builds on ADR 0010 (sessions), 0011 (policy) and 0017 (Users).
 
+> **Changed by ADR 0030 (2027-01-02).** Disable and Enable are on the Login card of the member's profile. The rules and the API here still apply.
+
 ## 1. Goal
 
 Someone who shouldn't sign in any more can be switched off at once, by an admin or by their leader, and switched back on if that was a mistake.

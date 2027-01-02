@@ -1,6 +1,6 @@
 # IWApp MVP Technical Specification
 
-ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) 2026-12-20 (leaders add users in scope, ADR 0017) 2026-12-21 (leaders disable users in scope, ADR 0018) 2026-12-31 (member-initiated requests, ADR 0025) 2027-01-02 (several leaders per unit, ADR 0026) and 2027-01-02 (no groups, ADR 0027; account requests, ADR 0028; only BVs move, ADR 0029) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
+ISKCON Whitefield Congregation App · 2026-11-07, amended 2026-11-28 (hierarchy, ADR 0013) 2026-12-19 (Q2, Q3, unit tree visible to all, ADR 0015) 2026-12-20 (leaders add users in scope, ADR 0017) 2026-12-21 (leaders disable users in scope, ADR 0018) 2026-12-31 (member-initiated requests, ADR 0025) 2027-01-02 (several leaders per unit, ADR 0026) and 2027-01-02 (no groups, ADR 0027; account requests, ADR 0028; only BVs move, ADR 0029; logins on the profile, ADR 0030) · Prepared for Suresh Balasubramanian · Status: Baseline for the MVP build (open questions Q1–Q6 still to be answered)  
 > The shared Claude doc is the master copy; this file is the snapshot Claude Code builds from.
 
 ## 1. Summary and decisions for approval
@@ -58,6 +58,7 @@ The PRD's data model and MVP list are clear enough to build. Your answers on 7 N
 - **A10.** The Program Director and Supervising Preacher are leadership posts with whole-tree scope, not Admins. Admin stays a separate system role (`app_user.is_admin`). **Amended 2 Jan (ADR 0026):** they also manage units and approve moves and account requests.
 
 - **A11.** The organisation chart's shape (3 circles × 3 sectors × 4 BVs) is an example, not a limit. Any unit can have any number of children.
+- **A12.** Children have no email account, so they don't sign in. A leader or an admin keeps their profile (added 2 Jan 2027, ADR 0030).
 
 **Open questions for review**
 
@@ -284,7 +285,7 @@ The API is a versioned REST API, `/api/v1`, described by OpenAPI 3.1 generated f
 
 **API conventions**
 
-- **Resources:** `/members`, `/members/{id}/family`, `/members/{id}/memberships`, `/members/{id}/progress`, `/units` (tree, with `?include=counts`), `/units/{id}/members?depth=all`, `/account-requests`, `/courses/{id}/sessions`, `/sessions/{id}/attendance` (bulk PUT), `/directory/search`, `/imports`, `/audit`, `/users`, `/auth/google`, `/auth/refresh`, `/auth/logout`, `/me`.
+- **Resources:** `/members`, `/members/{id}/family`, `/members/{id}/memberships`, `/members/{id}/progress`, `/members/{id}/login`, `/units` (tree, with `?include=counts`), `/units/{id}/members?depth=all`, `/account-requests`, `/courses/{id}/sessions`, `/sessions/{id}/attendance` (bulk PUT), `/directory/search`, `/imports`, `/audit`, `/users`, `/auth/google`, `/auth/refresh`, `/auth/logout`, `/me`.
 
 - **Lists:** cursor pagination (`?cursor=&limit=`, max 100), plus `?sort=` and typed filters (`unitId`, `leaderId`, `locality`, `minSessions`, `indicator`, `status`).
 
@@ -302,9 +303,9 @@ The API is a versioned REST API, `/api/v1`, described by OpenAPI 3.1 generated f
 
   - Dashboard: counts by circle and sector, recent changes, follow-up lists
 
-  - Directory: search and filters
+  - Directory: search and filters, including by login (ADR 0030)
 
-  - Member profile: tabs for details, family, memberships, progress and history
+  - Member profile: tabs for details, family, memberships, progress and history, and the login for leaders in scope and admins (ADR 0030)
 
   - Member form, with the duplicate warning
 
@@ -316,7 +317,7 @@ The API is a versioned REST API, `/api/v1`, described by OpenAPI 3.1 generated f
 
   - Family graph view (Cytoscape.js)
 
-  - Admin: users, indicators, import, audit, consent
+  - Admin: indicators, import, audit, consent
 
 - **Mobile first:** layouts are designed for a 360 px width first. The attendance grid works by tapping, with large hit targets. Lists are virtualised for 10,000 rows.
 

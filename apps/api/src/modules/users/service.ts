@@ -1,5 +1,11 @@
 import type { Db, DbOrTx } from '@iwapp/db';
-import type { InviteUserBody, UserDetail, UserListQuery, UserListResponse } from '@iwapp/shared';
+import type {
+  InviteUserBody,
+  MemberLoginResponse,
+  UserDetail,
+  UserListQuery,
+  UserListResponse,
+} from '@iwapp/shared';
 import { uniqueViolation } from '../../db-errors.ts';
 import { AppError } from '../../errors.ts';
 import { recordAudit } from '../audit/index.ts';
@@ -78,6 +84,21 @@ export async function getUser(db: Db, ctx: Ctx, userId: string): Promise<UserDet
   // Out of scope → 403, not 404, as for members (ADR 0012).
   assertAllowed(ctx.actor, 'user.view', await personResource(db, detail.personId));
   return detail;
+}
+
+/** A member's login, for their profile; null if they have none (ADR 0030). Same scope as above. */
+export async function getMemberLogin(
+  db: Db,
+  ctx: Ctx,
+  personId: string,
+): Promise<MemberLoginResponse> {
+  assertAllowed(ctx.actor, 'user.list');
+  if (!(await repo.personExists(db, personId))) {
+    throw new AppError('not_found', 'PERSON_NOT_FOUND', 'No such person.');
+  }
+  assertAllowed(ctx.actor, 'user.view', await personResource(db, personId));
+  const id = await repo.findLoginId(db, personId);
+  return { login: id ? await loadDetail(db, id) : null };
 }
 
 /**

@@ -7,8 +7,27 @@ import {
   personVisibility,
   type DbOrTx,
 } from '@iwapp/db';
-import type { ConsentState, FieldGroup, Visibility, VisibilityLevel } from '@iwapp/shared';
-import { and, asc, eq, gt, ilike, inArray, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
+import type {
+  ConsentState,
+  FieldGroup,
+  MemberLoginFilter,
+  Visibility,
+  VisibilityLevel,
+} from '@iwapp/shared';
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  not,
+  or,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from 'drizzle-orm';
 import type { Search } from './domain/search.ts';
 
 export interface ListFilter {
@@ -19,6 +38,7 @@ export interface ListFilter {
   after?: { legalName: string; id: string };
   /** Archived members are left out unless this is true (ADR 0021). */
   includeArchived?: boolean;
+  login?: MemberLoginFilter;
 }
 
 /** Escapes LIKE wildcards in user input, so "50%" searches for "50%", not "50 then anything". */
@@ -88,6 +108,18 @@ export function contactSearchableBy(searcher: 'admin' | 'leader', personId: AnyC
   )`;
 }
 
+/** Has a login that matches `condition` (any login, without one). */
+function hasLogin(condition?: SQL) {
+  return sql`exists (
+    select 1 from ${appUser} where ${and(eq(appUser.personId, person.id), condition)}
+  )`;
+}
+
+function loginIs(login: MemberLoginFilter) {
+  if (login === 'none') return not(hasLogin());
+  return hasLogin(login === 'admin' ? eq(appUser.isAdmin, true) : eq(appUser.status, login));
+}
+
 /**
  * One page of members, ordered by (legal_name, id), using KEYSET pagination: "rows after the
  * last one you saw", not OFFSET. Pages stay fast on page 200, and don't skip or repeat rows
@@ -121,8 +153,16 @@ export async function listMembers(db: DbOrTx, filter: ListFilter) {
               and ${inArray(sql`m.unit_id`, [...filter.scopeUnitIds])}
           )`,
     filter.search
-      ? matches(filter.search, filter.scopeUnitIds === null ? 'admin' : 'leader')
+      ? or(
+          matches(filter.search, filter.scopeUnitIds === null ? 'admin' : 'leader'),
+          // The login email too. Not hidden by contact visibility: whoever may list these members
+          // may see their logins (ADR 0017, 0030).
+          filter.search.kind === 'text'
+            ? hasLogin(ilike(appUser.email, likeContains(filter.search.text)))
+            : undefined,
+        )
       : undefined,
+    filter.login ? loginIs(filter.login) : undefined,
     filter.after
       ? or(
           gt(person.legalName, filter.after.legalName),

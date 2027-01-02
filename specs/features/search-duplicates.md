@@ -5,12 +5,12 @@
 - **Roadmap:** B3 (M1)
 - **Parent spec:** master spec §3 Members (duplicate check) and Directory (search with typo tolerance), §4 (`pg_trgm`), journey 4
 
-## Search (`GET /members?q=`, and `GET /users?q=`)
+## Search (`GET /members?q=`)
 
 | You type | It matches |
 | --- | --- |
 | 4+ digits (spaces, `+ - ( )` allowed) | part of the phone number |
-| anything else | email contains it, or every word you typed starts or nearly matches a word of the name |
+| anything else | contact or login email contains it (ADR 0030), or every word you typed starts or nearly matches a word of the name |
 
 Within your scope, as before. "Radika" finds Radhika; "Krisna" finds Krishna.
 
