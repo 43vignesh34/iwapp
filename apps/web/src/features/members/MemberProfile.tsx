@@ -73,6 +73,12 @@ export function birthLabel(dob: string | null, birthYear: number | null, today =
   return birthYear ? `about ${String(birthYear)}` : null;
 }
 
+/** Leading a BV includes being a member of it (two records): list that unit once, as Leader. */
+function unitsToShow(units: MemberDetail['units']): MemberDetail['units'] {
+  const led = new Set(units.filter((u) => u.role === 'leader').map((u) => u.id));
+  return units.filter((u) => u.role === 'leader' || !led.has(u.id));
+}
+
 /** Whether the edit form is open, when the page keeps that in its address (`/profile?edit=true`). */
 export interface EditState {
   on: boolean;
@@ -193,7 +199,7 @@ export function MemberProfile({ member, edit }: { member: MemberDetail; edit?: E
         </Title>
         {member.units.length === 0 && <Text c="dimmed">Not in any unit yet.</Text>}
         <Stack gap={6}>
-          {member.units.map((u) => (
+          {unitsToShow(member.units).map((u) => (
             <Group key={`${u.id}-${u.role}`} justify="space-between" wrap="nowrap">
               <Text truncate>{u.name}</Text>
               <Badge variant="light">{ROLE_LABEL[u.role]}</Badge>
