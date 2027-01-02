@@ -5,6 +5,8 @@ export const SESSION_COOKIES = {
   access: 'iw_access',
   refresh: 'iw_refresh',
   csrf: 'iw_csrf',
+  /** Someone Google confirmed who has no login: opens the request form only (ADR 0028). */
+  applicant: 'iw_applicant',
 } as const;
 export const CSRF_HEADER = 'x-csrf-token';
 
@@ -20,6 +22,7 @@ export const CapabilitySchema = z.enum([
   'units.manage', // create, rename, move and archive units (admins and the two posts, ADR 0026)
   'users.manage', // the Users screen: view and add logins (admins; leaders in scope, ADR 0017)
   'users.grantAdmin', // tick "Admin" when adding a login (admins only, ADR 0017)
+  'requests.answer', // the Requests page (leaders, the two posts, admins; ADR 0025)
   'audit.view', // the audit log (admins)
 ]);
 export type Capability = z.infer<typeof CapabilitySchema>;

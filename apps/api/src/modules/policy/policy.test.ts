@@ -149,6 +149,22 @@ describe('authorize', () => {
   });
 });
 
+describe('account requests (ADR 0025)', () => {
+  const dwarka = { type: 'unit' as const, id: [...dwarkaLeader.scopeUnitIds][0] ?? '' };
+  it('a leader answers those for a BV in scope, never one with no BV', () => {
+    expect(authorize(dwarkaLeader, 'accountRequest.answer', dwarka)).toBe(true);
+    expect(authorize(dwarkaLeader, 'accountRequest.answer', { ...dwarka, id: 'else' })).toBe(false);
+    expect(authorize(dwarkaLeader, 'accountRequest.answer')).toBe(false);
+  });
+  it('the two posts and admins answer any; members none', () => {
+    for (const actor of [preacher, admin]) {
+      expect(authorize(actor, 'accountRequest.answer')).toBe(true);
+    }
+    expect(authorize(member, 'accountRequest.list')).toBe(false);
+    expect(authorize(member, 'accountRequest.answer', dwarka)).toBe(false);
+  });
+});
+
 describe('capabilitiesFor', () => {
   it('gives each role the menus its permissions allow', () => {
     expect(capabilitiesFor(member)).toEqual(['profile.view', 'units.view']);
@@ -158,6 +174,7 @@ describe('capabilitiesFor', () => {
       'units.view',
       'users.manage',
       'members.create',
+      'requests.answer',
     ]);
     expect(capabilitiesFor(preacher)).toContain('units.manage');
     expect(capabilitiesFor(admin)).toEqual([
@@ -168,6 +185,7 @@ describe('capabilitiesFor', () => {
       'users.manage',
       'users.grantAdmin',
       'members.create',
+      'requests.answer',
       'audit.view',
     ]);
   });

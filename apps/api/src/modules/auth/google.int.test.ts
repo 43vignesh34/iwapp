@@ -43,12 +43,15 @@ describe('POST /api/v1/auth/google', () => {
     const res = await google(`good:g-someone-else:${TEST_USERS.member.email}`);
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ code: 'ACCOUNT_MISMATCH' });
+    expect(res.cookies).toEqual([]); // no way to ask for a second account
   });
 
   it('refuses a Google account with no invite, and creates nothing', async () => {
     const res = await google('good:g-new:stranger@example.com');
     expect(res.json()).toMatchObject({ status: 403, code: 'NOT_INVITED' });
     expect(await userByEmail('stranger@example.com')).toBeUndefined();
+    // No session, only the cookies for asking for access (ADR 0028).
+    expect(res.cookies.map((c) => c.name).sort()).toEqual(['iw_applicant', 'iw_csrf']);
   });
 
   it('rejects a token that fails verification with 401 GOOGLE_TOKEN_INVALID', async () => {

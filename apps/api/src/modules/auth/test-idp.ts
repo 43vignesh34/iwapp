@@ -1,7 +1,7 @@
 import { TestLoginBodySchema } from '@iwapp/shared';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { setSessionCookies } from './cookies.ts';
+import { offerAccessRequest, setSessionCookies } from './cookies.ts';
 import { signInWithVerifiedEmail } from './service.ts';
 
 /**
@@ -27,7 +27,10 @@ export const testIdpRoutes: FastifyPluginCallbackZod<{ key: Uint8Array }> = (
         app.db,
         { key: options.key, requestId: request.id },
         request.body.email,
-      );
+      ).catch(async (error: unknown) => {
+        await offerAccessRequest(reply, options.key, request.body.email, error);
+        throw error;
+      });
       setSessionCookies(reply, session);
       return reply.code(204).send(null);
     },

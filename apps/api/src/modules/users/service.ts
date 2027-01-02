@@ -93,31 +93,38 @@ export async function inviteUser(db: Db, ctx: Ctx, body: InviteUserBody): Promis
     }
     assertAllowed(ctx.actor, 'user.invite', await personResource(tx, body.personId));
     if (body.isAdmin) assertAllowed(ctx.actor, 'user.grantAdmin');
-
-    let row;
-    try {
-      row = await repo.insertInvite(tx, { ...body, createdBy: ctx.actor.userId });
-    } catch (error) {
-      // Let the database's unique indexes be the source of truth (no check-then-insert race).
-      const constraint = uniqueViolation(error);
-      if (constraint === 'app_user_email_key') {
-        throw new AppError('conflict', 'EMAIL_TAKEN', 'Someone already has this email.');
-      }
-      if (constraint === 'app_user_person_id_key') {
-        throw new AppError('conflict', 'PERSON_HAS_ACCOUNT', 'This person already has a login.');
-      }
-      throw error;
-    }
-    await recordAudit(tx, {
-      actorId: ctx.actor.userId,
-      action: 'user.invite',
-      entity: 'app_user',
-      entityId: row.id,
-      changes: { email: { old: null, new: body.email }, isAdmin: { old: null, new: body.isAdmin } },
-      requestId: ctx.requestId,
-    });
-    return loadDetail(tx, row.id);
+    return loadDetail(tx, await addLogin(tx, ctx, body));
   });
+}
+
+/**
+ * Adds the `invited` login and its audit row, and returns its id. No permission check: the caller
+ * has decided that this actor may (inviting above, or approving an account request, ADR 0025).
+ */
+export async function addLogin(tx: DbOrTx, ctx: Ctx, body: InviteUserBody): Promise<string> {
+  let row;
+  try {
+    row = await repo.insertInvite(tx, { ...body, createdBy: ctx.actor.userId });
+  } catch (error) {
+    // Let the database's unique indexes be the source of truth (no check-then-insert race).
+    const constraint = uniqueViolation(error);
+    if (constraint === 'app_user_email_key') {
+      throw new AppError('conflict', 'EMAIL_TAKEN', 'Someone already has this email.');
+    }
+    if (constraint === 'app_user_person_id_key') {
+      throw new AppError('conflict', 'PERSON_HAS_ACCOUNT', 'This person already has a login.');
+    }
+    throw error;
+  }
+  await recordAudit(tx, {
+    actorId: ctx.actor.userId,
+    action: 'user.invite',
+    entity: 'app_user',
+    entityId: row.id,
+    changes: { email: { old: null, new: body.email }, isAdmin: { old: null, new: body.isAdmin } },
+    requestId: ctx.requestId,
+  });
+  return row.id;
 }
 
 /**
