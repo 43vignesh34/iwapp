@@ -1,6 +1,6 @@
-# Feature spec: Member-initiated requests (account, BV move, group join)
+# Feature spec: Member-initiated requests (account, BV move)
 
-- **Status:** Draft. Not built. Needs an ADR and a master-spec amendment (see "Conflicts with the master spec").
+- **Status:** Accepted (ADRs 0025 to 0028). Account requests (C6) are being built; BV moves (C7) aren't.
 - **Date:** 2026-12-31
 - **Origin:** review feedback, 2026-12-30: "the load on the admin should reduce; members start things, admins approve and move things around". The decisions below were made by the developer in that design discussion.
 - **Roadmap:** no increment covers this yet, so it is a **scope change**. BV moves and group joins depend on M2 (groups, memberships with history). Account requests could come earlier.
@@ -21,6 +21,18 @@ A unit can now have several leaders and there are no co-leaders (`manage-hierarc
 - **Who approves a leader's move:** an admin, the Program Director or the Supervising Preacher.
 - **Account requests:** the Program Director and the Supervising Preacher can approve them too.
 - **The notice** when one leader approves a move for both BVs goes to **every** leader of both BVs. Each marks it as read for themselves.
+
+## Changes decided on 2027-01-02 (this list wins too)
+
+- **No groups** (ADR 0027): group joins are out, with everything about them below (G1 to G4).
+- **Account requests are forgotten once answered** (ADR 0028), until Q5 is settled:
+  - Declining, withdrawing or approving deletes the request.
+  - Not built for now: the 30/90/block rule, "decline and block", unblocking, and the "Your request was declined" message (A10, A11, A12, A15). A14 becomes: withdrawing deletes the request.
+- **Small rules settled while building:**
+  - If the chosen BV is archived while the request waits, it's treated as if no BV was chosen.
+  - Linking a request to an existing member doesn't change that member's BV. Only a new member joins the chosen BV.
+  - The agreement counts as the person's consent, unless they already have one in force, or the linked member is under 18 (a guardian consents for them).
+  - An archived member must be unarchived before a request can be linked to them.
 
 ## Request types
 
