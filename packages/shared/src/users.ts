@@ -39,6 +39,10 @@ export const UserDetailSchema = UserSummarySchema.extend({
 });
 export type UserDetail = z.infer<typeof UserDetailSchema>;
 
+/** GET /api/v1/members/{id}/login: the member's login, or null if they can't sign in (ADR 0030). */
+export const MemberLoginResponseSchema = z.object({ login: UserDetailSchema.nullable() });
+export type MemberLoginResponse = z.infer<typeof MemberLoginResponseSchema>;
+
 export const UserListQuerySchema = z.object({
   /** Name or login email (contains, any case), or at least 4 digits of a phone number. */
   q: z.string().trim().min(1).max(100).optional(),

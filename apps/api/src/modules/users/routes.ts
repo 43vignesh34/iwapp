@@ -1,5 +1,6 @@
 import {
   InviteUserBodySchema,
+  MemberLoginResponseSchema,
   UserDetailSchema,
   UserListQuerySchema,
   UserListResponseSchema,
@@ -8,7 +9,14 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../errors.ts';
 import { etagOf, expectedVersion } from '../../if-match.ts';
-import { disableUser, enableUser, getUser, inviteUser, listUsers } from './service.ts';
+import {
+  disableUser,
+  enableUser,
+  getMemberLogin,
+  getUser,
+  inviteUser,
+  listUsers,
+} from './service.ts';
 
 const IdParams = z.object({ id: z.uuid() });
 
@@ -59,6 +67,15 @@ export const usersRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
       const user = await getUser(app.db, ctxOf(request), request.params.id);
       return reply.header('etag', etagOf(user.version)).send(user);
     },
+  );
+
+  // Here and not in the members module: this module owns logins, and already builds on members.
+  app.get(
+    '/members/:id/login',
+    {
+      schema: { tags: ['users'], params: IdParams, response: { 200: MemberLoginResponseSchema } },
+    },
+    async (request) => getMemberLogin(app.db, ctxOf(request), request.params.id),
   );
 
   // Disable / enable a login (ADR 0018). Actions, not a PATCH: each has its own rule and side

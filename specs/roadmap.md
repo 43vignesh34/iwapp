@@ -64,6 +64,7 @@ Status legend:
 | Test identity provider (§10) | ✅ | `modules/auth/test-idp.ts` |
 | **Users and invites: API** | ✅ | `GET /users` (cursor list; search by name, login email or partial phone, within scope), `GET /users/:id` (with name and locality), `POST /users` (leaders in scope; only admins grant Admin). ADR 0017; A2 PR 1 (`feat/m0-users-api`). Matrix rows and integration tests, including the simultaneous-add race |
 | **Users and invites: Admin screen** (§7 "Admin: users") | ✅ | `specs/features/admin-users.md`, ADR 0017. "Users with app access": list with search in the URL, Load more, detail page (PR #16); Add user form with scoped member picker, prefilled email, admin-only Admin checkbox, errors by field; E2E: a BV leader adds a login, desktop + 360 px, axe (A2 PR 3) |
+| **Login on the member profile,** instead of Users screens (§7; spec amended) | 🔍 | ADR 0030. **API (PR 1):** `GET /members/:id/login`, `?login=` filter on `GET /members` (none, invited, active, disabled, admin), search by login email; matrix rows. **Web (PR 2):** Login card, filter; removes the Users pages, `GET /users` and `GET /users/:id` |
 | **Disable user, revoking all sessions** (§6 line 229) | ✅ | `specs/features/disable-user.md`, ADR 0018: leaders in scope and admins disable; only admins disable admins; never yourself; enable again. **API (A3 PR 1):** `POST /users/:id/disable` and `/enable` with If-Match; status, session revocation and audit row in one transaction; `version` + ETag on the detail; matrix rows; integration tests incl. the double-click race. **Web (A3 PR 2):** Disable (with confirm) and Enable on the login page, hidden on your own login and on admins' logins for non-admins; 412/409 reload with a message; component tests; E2E: a BV leader adds, disables and re-enables a login, desktop + 360 px, axe |
 | Policy engine skeleton, `authorize()`, `/me` capabilities | ✅ | `modules/policy`, ADR 0011 |
 | Permission matrix + endpoint coverage test | ✅ | `apps/api/test/permission-matrix.int.test.ts` |
@@ -231,4 +232,6 @@ Status legend:
 | No groups, services, initiatives, yatras or harinama (PRD 2.2 and 5.2 narrowed; spec amended) | ADR 0027 |
 | Account requests are deleted once answered; no repeat limits until Q5 | ADR 0028 |
 | Only BVs move; sectors never do (spec amended) | ADR 0029 |
+| No Users screens: the login is on the member profile (spec amended) | ADR 0030 |
+| Children have no email account, so they don't sign in (assumption A12 added) | ADR 0030 |
 | `Idempotency-Key` is optional and applies only to create POSTs (spec §7 says "a retried POST"; it doesn't say which or whether it's required) | ADR 0019 |

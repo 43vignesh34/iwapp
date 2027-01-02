@@ -6,6 +6,8 @@
 - **Parent spec:** master spec D2, §5 `app_user`, §6 Authentication and Permissions, §7 "Admin: users"
 - **Decisions:** ADR 0017. Also relies on ADR 0011 (policy), 0012 (cursors, 403), 0013 (posts) and 0015 (scope, leader edits).
 
+> **Changed by ADR 0030 (2027-01-02).** The Users screens (§6) are replaced by a Login card on the member's profile, and the list and search (§5.2) by the login filter and search on Members. `GET /members/{id}/login` replaces §5.3. The rules in §3, and adding a login (§5.4), still apply.
+
 ## 1. Goal
 
 Admins and leaders can see who can sign in, find a login quickly, and let a member sign in, without touching the API by hand.

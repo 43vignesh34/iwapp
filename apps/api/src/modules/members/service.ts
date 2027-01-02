@@ -8,6 +8,7 @@ import type {
   LeaderCandidatesResponse,
   MemberDetail,
   MemberListResponse,
+  MemberLoginFilter,
   UpdateMemberBody,
 } from '@iwapp/shared';
 import { AppError } from '../../errors.ts';
@@ -32,13 +33,20 @@ export interface Ctx {
 export async function listMembers(
   db: Db,
   ctx: Ctx,
-  query: { q?: string; limit: number; cursor?: string; includeArchived?: boolean },
+  query: {
+    q?: string;
+    limit: number;
+    cursor?: string;
+    includeArchived?: boolean;
+    login?: MemberLoginFilter;
+  },
 ): Promise<MemberListResponse> {
   assertAllowed(ctx.actor, 'member.list');
   const rows = await repo.listMembers(db, {
     scopeUnitIds: ctx.actor.isAdmin ? null : [...ctx.actor.scopeUnitIds],
     search: query.q ? classifySearch(query.q) : undefined,
     includeArchived: query.includeArchived,
+    login: query.login,
     limit: query.limit,
     after: query.cursor ? decodeCursor(query.cursor) : undefined,
   });

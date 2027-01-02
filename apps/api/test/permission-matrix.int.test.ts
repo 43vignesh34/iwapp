@@ -138,6 +138,12 @@ export const MATRIX: MatrixRow[] = [
     // member@'s login, in Dwarka. Members never see logins, not even their own.
     expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
   },
+  {
+    method: 'GET',
+    route: '/api/v1/members/{id}/login',
+    url: (fx) => `/api/v1/members/${fx.dwarkaMemberId}/login`,
+    expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
+  },
   ...(['disable', 'enable'] as const).map((action): MatrixRow => ({
     method: 'POST',
     route: `/api/v1/users/{id}/${action}`,

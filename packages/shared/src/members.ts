@@ -58,8 +58,12 @@ export const MemberSummarySchema = z.object({
 });
 export type MemberSummary = z.infer<typeof MemberSummarySchema>;
 
+/** Members by their login (ADR 0030): none, its status, or the logins that are admins. */
+export const MemberLoginFilterSchema = z.enum(['none', 'invited', 'active', 'disabled', 'admin']);
+export type MemberLoginFilter = z.infer<typeof MemberLoginFilterSchema>;
+
 export const MemberListQuerySchema = z.object({
-  /** Name or email (typo-tolerant for names, ADR 0022), or 4+ digits of a phone number. */
+  /** Name (typo-tolerant, ADR 0022), contact or login email, or 4+ digits of a phone number. */
   q: z.string().trim().min(1).max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   /** Opaque: pass back the previous page's `nextCursor`. */
@@ -69,6 +73,7 @@ export const MemberListQuerySchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((v) => v === 'true'),
+  login: MemberLoginFilterSchema.optional(),
 });
 
 export const MemberListResponseSchema = z.object({

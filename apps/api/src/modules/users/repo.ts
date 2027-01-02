@@ -122,6 +122,16 @@ export async function getUserById(db: DbOrTx, id: string) {
   return row;
 }
 
+/** The member's login id, if they have one (at most one: app_user.person_id is unique). */
+export async function findLoginId(db: DbOrTx, personId: string): Promise<string | undefined> {
+  const [row] = await db
+    .select({ id: appUser.id })
+    .from(appUser)
+    .where(eq(appUser.personId, personId))
+    .limit(1);
+  return row?.id;
+}
+
 /**
  * Optimistic locking: change the status only if the row is still at the version the client read.
  * No row back means someone else changed it first (or it's gone).
