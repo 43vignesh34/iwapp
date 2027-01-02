@@ -95,7 +95,7 @@ Status legend:
 | Leadership posts (Program Director, Supervising Preacher) | ◐ | **Built:** PR #2 (merged 2026-12-20), `leadership_post`, migration 0004; post holders' scope is every unit, so they see and edit every member (ADR 0015). Test account `preacher@iwapp.test`. **Missing:** posts on screen (Units page, Unit column), assigning or handing over a post, and a holder on staging (reseed or insert) |
 | Leader required, enforced at commit | ✅ | PR #3 (merged 2026-12-20), ADR 0016, migration 0005: three deferred constraint triggers. **Not covered** (ADR 0016): a post never filled isn't flagged; the go-live checklist must fill both |
 | Leader scopes (recursive CTE, per request) | ✅ | `hierarchy/repo.ts`, `plugins/actor-scope.ts` |
-| Hierarchy API: `/units` tree with counts, create a unit with its leader, rename, move, archive, **handover** (journeys 1, 7) | ✅ | ADR 0015: read-only `GET /units`, open to every signed-in user, flat with parent, leaders and roll-up member count. **ADR 0026, PRs #39 to #43:** create with leader, rename, move a BV, archive, handover, several leaders per unit. **Left out:** unarchive, moving a sector, appointing the two posts |
+| Hierarchy API: `/units` tree with counts, create a unit with its leader, rename, move, archive, **handover** (journeys 1, 7) | ✅ | ADR 0015: read-only `GET /units`, open to every signed-in user, flat with parent, leaders and roll-up member count. **ADR 0026, PRs #39 to #43:** create with leader, rename, move a BV, archive, handover, several leaders per unit. **Left out:** unarchive, appointing the two posts. **Dropped:** moving a sector (ADR 0029) |
 | `/units/{id}/members?depth=all` | ◐ | **Built (ADR 0015):** direct members, basic details (display name, role), open to every signed-in user, cursor-paginated. **Missing:** `depth=all` |
 | ~~Groups: `grp` table, owners, roles~~ | ❌ | Dropped (ADR 0027): the app covers the hierarchy and the Gita course only |
 | Memberships with history: join/leave, end dates, `/members/{id}/memberships` | ◐ | Table has history columns; no API |
@@ -172,7 +172,7 @@ Status legend:
 | **B5** | Audit view (`GET /audit`, screen). **Progress:** ✅ done (B5 PR) | M1 | — |
 | **B6** | Faro in the web app. **Progress:** ✅ done (B6 PR); needs `FARO_URL` set to send data | M1 (ADR 0006) | — |
 | — | **M1 complete** | | |
-| **C1** | Hierarchy API: units tree, create with leader, handover, rename, move, archive (journeys 1, 7). **Built:** PRs #39 to #43 (`specs/features/manage-hierarchy.md`, ADR 0026). The notice to a BV whose member is promoted was built with the Requests page (C6). Left out: unarchive, moving a sector, the two posts | M2 | A0 |
+| **C1** | Hierarchy API: units tree, create with leader, handover, rename, move, archive (journeys 1, 7). **Built:** PRs #39 to #43 (`specs/features/manage-hierarchy.md`, ADR 0026). The notice to a BV whose member is promoted was built with the Requests page (C6). Left out: unarchive, the two posts. Dropped: moving a sector (ADR 0029) | M2 | A0 |
 | **C2** | Hierarchy explorer screen. **Progress:** Units screen built early (PR #10); posts at the top and drill-down still to do | M2 | C1 |
 | ~~**C3**~~ | ~~Groups + group memberships with history~~ Dropped (ADR 0027) | — | — |
 | **C4** | Family links + family panel; complete journey 4 | M2 | B3 |
@@ -230,4 +230,5 @@ Status legend:
 | The duplicate check warns but doesn't block, and looks beyond the adder's scope with basic details only | ADR 0022 |
 | No groups, services, initiatives, yatras or harinama (PRD 2.2 and 5.2 narrowed; spec amended) | ADR 0027 |
 | Account requests are deleted once answered; no repeat limits until Q5 | ADR 0028 |
+| Only BVs move; sectors never do (spec amended) | ADR 0029 |
 | `Idempotency-Key` is optional and applies only to create POSTs (spec §7 says "a retried POST"; it doesn't say which or whether it's required) | ADR 0019 |

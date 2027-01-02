@@ -18,7 +18,7 @@ Optional: nothing is waiting on these. Ask when it's convenient.
 
 Nothing here holds up the current work. Each is looked at only when that part is built, and many can be decided without the guide.
 
-- **Hierarchy, later:** reopening a closed BV or sector, moving a whole sector, what someone needs before leading a sector or circle, checking 16 rounds, appointing the Program Director and Supervising Preacher.
+- **Hierarchy, later:** reopening a closed BV or sector, what someone needs before leading a sector or circle, checking 16 rounds, appointing the Program Director and Supervising Preacher.
 - **Groups:** the kinds of groups, and who runs them.
 - **Courses and progress:** Gita course sessions, the levels a member goes through, who records chanting rounds, what "Bhakti Steps conducted" means.
 - **Before launch:** the data-protection contact, the first two admins, the leaders who try the app, the web address.
