@@ -52,3 +52,38 @@ export const UnitMembersResponseSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type UnitMembersResponse = z.infer<typeof UnitMembersResponseSchema>;
+
+/** One unit with what the viewer may do to it. Names only, like the lists (ADR 0015). */
+export const UnitDetailSchema = UnitSummarySchema.extend({
+  /** Send back as If-Match. Goes up when the unit or its leaders change. */
+  version: z.number().int().positive(),
+  leaders: z.array(z.object({ personId: z.uuid(), displayName: z.string() })),
+  can: z.object({
+    /** Rename, move, archive, hand over (admins and the two posts, ADR 0026). */
+    manage: z.boolean(),
+    /** Add and remove leaders (also leaders, for units in their scope). */
+    leaders: z.boolean(),
+  }),
+});
+export type UnitDetail = z.infer<typeof UnitDetailSchema>;
+
+const unitName = z.string().trim().min(1, 'Enter a name').max(100);
+
+/** POST /api/v1/units: a unit is created together with its first leader (journey 1). */
+export const CreateUnitBodySchema = z
+  .object({
+    kind: UnitKindSchema,
+    name: unitName,
+    /** The circle for a sector, the sector for a BV. Circles have none. */
+    parentId: z.uuid().optional(),
+    leaderId: z.uuid('Choose a leader'),
+  })
+  .refine((b) => (b.kind === 'circle') === (b.parentId === undefined), {
+    path: ['parentId'],
+    message: 'A sector needs a circle and a BV needs a sector; a circle has neither',
+  });
+export type CreateUnitBody = z.infer<typeof CreateUnitBodySchema>;
+
+/** PATCH /api/v1/units/{id}: rename. */
+export const RenameUnitBodySchema = z.object({ name: unitName });
+export type RenameUnitBody = z.infer<typeof RenameUnitBodySchema>;

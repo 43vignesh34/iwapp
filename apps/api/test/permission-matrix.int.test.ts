@@ -16,6 +16,7 @@ import { TEST_USERS } from '@iwapp/seed';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seededApp } from './app.ts';
+import { newPerson } from './people.ts';
 import { signIn, withSession, type CookieJar } from './session.ts';
 
 type Persona =
@@ -53,6 +54,10 @@ interface Fixtures {
   nextDwarkaPersonToArchive: (status: 'active' | 'archived') => string;
   /** A fresh Dwarka person for a privacy row, one per call (`withdraw` ones have consent). */
   nextDwarkaPersonFor: (pool: 'consent' | 'withdraw' | 'visibility') => string;
+  /** A fresh person who may lead a unit, one per call (ADR 0026). */
+  nextLeaderId: () => string;
+  /** A fresh circle at version 1, one per call, for rows that change a unit. */
+  nextCircleId: () => string;
   /** The person's current version, for If-Match (it changes as rows succeed). */
   versionOf: (personId: string) => Promise<number>;
 }
@@ -72,6 +77,13 @@ const ALL_SIGNED_IN = (status: number, anonymous = 401): Record<Persona, number>
   member: status,
   leaderInScope: status,
   leaderOutOfScope: status,
+  postHolder: status,
+  admin: status,
+});
+
+/** Managing units: admins and the two posts only, even for a unit the leader leads (ADR 0026). */
+const MANAGERS = (status: number): Record<Persona, number> => ({
+  ...ALL_SIGNED_IN(403),
   postHolder: status,
   admin: status,
 });
@@ -253,6 +265,31 @@ export const MATRIX: MatrixRow[] = [
     expect: ALL_SIGNED_IN(200),
   },
   {
+    method: 'POST',
+    route: '/api/v1/units',
+    url: () => '/api/v1/units',
+    body: (fx) => ({
+      kind: 'circle',
+      name: `Matrix ${crypto.randomUUID()}`,
+      leaderId: fx.nextLeaderId(),
+    }),
+    expect: MANAGERS(201),
+  },
+  {
+    method: 'GET',
+    route: '/api/v1/units/{id}',
+    url: (fx) => `/api/v1/units/${fx.dwarkaUnitId}`,
+    expect: ALL_SIGNED_IN(200),
+  },
+  {
+    method: 'PATCH',
+    route: '/api/v1/units/{id}',
+    url: (fx) => `/api/v1/units/${fx.nextCircleId()}`,
+    body: () => ({ name: `Matrix ${crypto.randomUUID()}` }),
+    headers: () => Promise.resolve({ 'if-match': '"1"' }),
+    expect: MANAGERS(200),
+  },
+  {
     method: 'GET',
     route: '/api/v1/units/{id}/members',
     url: (fx) => `/api/v1/units/${fx.dwarkaUnitId}/members`,
@@ -384,12 +421,34 @@ beforeAll(async () => {
     privacyPools[pool] = people.map((r) => r.id);
   }
   const nextPrivacy = { consent: 0, withdraw: 0, visibility: 0 };
+  // Enough of each for every row and persona.
+  const leaderIds: string[] = [];
+  const circleIds: string[] = [];
+  for (let i = 0; i < 24; i++) {
+    leaderIds.push((await newPerson(ctx.database, { name: `Leader ${String(i)}` })).personId);
+    const { personId } = await newPerson(ctx.database);
+    circleIds.push(
+      await ctx.database.db.transaction(async (tx) => {
+        const [circle] = await tx
+          .insert(orgUnit)
+          .values({ kind: 'circle', name: `Fixture circle ${String(i)}` })
+          .returning({ id: orgUnit.id });
+        if (!circle) throw new Error('insert failed');
+        await tx
+          .insert(membership)
+          .values({ personId, unitId: circle.id, unitKind: 'circle', role: 'leader' });
+        return circle.id;
+      }),
+    );
+  }
   let next = 0;
   const nextLogin = { invited: 0, disabled: 0 };
   fx = {
     nextDwarkaPersonFor: (pool) => privacyPools[pool][nextPrivacy[pool]++] ?? '',
     nextDwarkaPersonToArchive: (status) => toArchive[status][nextToArchive[status]++] ?? '',
     nextDwarkaLogin: (status) => logins[status][nextLogin[status]++] ?? '',
+    nextLeaderId: () => leaderIds.pop() ?? '',
+    nextCircleId: () => circleIds.pop() ?? '',
     dwarkaMemberId: member?.personId ?? '',
     dwarkaUnitId: dwarka.id,
     memberUserId: member?.id ?? '',

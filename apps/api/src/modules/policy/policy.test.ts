@@ -4,13 +4,31 @@ import { authorize, capabilitiesFor, type PersonResource, type PolicyActor } fro
 const DWARKA = 'unit-dwarka';
 const UDUPI = 'unit-udupi';
 
-const member: PolicyActor = { personId: 'p-member', isAdmin: false, scopeUnitIds: new Set() };
+const member: PolicyActor = {
+  personId: 'p-member',
+  isAdmin: false,
+  scopeUnitIds: new Set(),
+  holdsPost: false,
+};
 const dwarkaLeader: PolicyActor = {
   personId: 'p-leader',
   isAdmin: false,
   scopeUnitIds: new Set([DWARKA]),
+  holdsPost: false,
 };
-const admin: PolicyActor = { personId: 'p-admin', isAdmin: true, scopeUnitIds: new Set() };
+const admin: PolicyActor = {
+  personId: 'p-admin',
+  isAdmin: true,
+  scopeUnitIds: new Set(),
+  holdsPost: false,
+};
+
+const preacher: PolicyActor = {
+  personId: 'p-preacher',
+  isAdmin: false,
+  scopeUnitIds: new Set([DWARKA, UDUPI]),
+  holdsPost: true,
+};
 
 const memberProfile: PersonResource = { type: 'person', id: 'p-member', unitIds: [DWARKA] };
 const udupiPerson: PersonResource = { type: 'person', id: 'p-x', unitIds: [UDUPI] };
@@ -105,6 +123,25 @@ describe('authorize', () => {
     expect(authorize(admin, 'user.grantAdmin')).toBe(true);
   });
 
+  it('lets admins and the two posts manage units; nobody else (ADR 0026)', () => {
+    expect(authorize(admin, 'unit.manage')).toBe(true);
+    expect(authorize(preacher, 'unit.manage')).toBe(true);
+    expect(authorize(dwarkaLeader, 'unit.manage')).toBe(false);
+    expect(authorize(member, 'unit.manage')).toBe(false);
+  });
+
+  it('lets leaders change the leaders of units in their scope only (ADR 0026)', () => {
+    const dwarka = { type: 'unit', id: DWARKA } as const;
+    expect(authorize(dwarkaLeader, 'unit.leaders', dwarka)).toBe(true);
+    expect(authorize(dwarkaLeader, 'unit.leaders', { type: 'unit', id: UDUPI })).toBe(false);
+    expect(authorize(member, 'unit.leaders', dwarka)).toBe(false);
+  });
+
+  it('gives the two posts no other admin rights (H39, ADR 0026)', () => {
+    expect(authorize(preacher, 'user.grantAdmin')).toBe(false);
+    expect(authorize(preacher, 'audit.list')).toBe(false);
+  });
+
   it('lets only leaders and admins list members', () => {
     expect(authorize(member, 'member.list')).toBe(false);
     expect(authorize(dwarkaLeader, 'member.list')).toBe(true);
@@ -122,10 +159,12 @@ describe('capabilitiesFor', () => {
       'users.manage',
       'members.create',
     ]);
+    expect(capabilitiesFor(preacher)).toContain('units.manage');
     expect(capabilitiesFor(admin)).toEqual([
       'profile.view',
       'members.view',
       'units.view',
+      'units.manage',
       'users.manage',
       'users.grantAdmin',
       'members.create',
