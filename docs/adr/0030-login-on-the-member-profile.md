@@ -14,7 +14,7 @@ Leaders and admins had two menu items, Members and Users. Once most members can 
 2. **The profile gets a Login card** for whoever may see the login: admins, and leaders with the member in their scope. It shows the login email, status and last sign-in, and has Add login, Disable and Enable. Members don't see it, as before.
 3. **"Users" leaves the menu**, with its three pages.
 4. **The member list takes over what the Users list did:** a login filter (no login, invited, active, disabled, admins), and search by login email.
-5. **`GET /members/{id}/login`** returns the login, or `null` if there is none. The users module serves it, because it owns logins. `GET /users` and `GET /users/{id}` are removed once the web app stops using them.
+5. **`GET /members/{id}/login`** returns the login, or `null` if there is none. The users module serves it, because it owns logins. `GET /users` and `GET /users/{id}` are removed, because nothing uses them any more.
 6. **Who may do what is unchanged** (ADR 0017, 0018).
 7. **Children are assumed to have no email account,** so they don't sign in. A leader or an admin keeps their profile. There is no age check on logins or account requests.
 

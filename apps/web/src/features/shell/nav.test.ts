@@ -22,6 +22,6 @@ describe('navItemsFor', () => {
         'members.view',
         'profile.view',
       ]).map((i) => i.label),
-    ).toEqual(['Members', 'Units', 'Users', 'Audit']);
+    ).toEqual(['Members', 'Units', 'Audit']);
   });
 });

@@ -1,3 +1,4 @@
+import { MemberLoginFilterSchema, type MemberLoginFilter } from '@iwapp/shared';
 import {
   Alert,
   Anchor,
@@ -5,6 +6,7 @@ import {
   Button,
   Group,
   Loader,
+  NativeSelect,
   Stack,
   Switch,
   Table,
@@ -15,7 +17,7 @@ import {
 import { useDebouncedValue } from '@mantine/hooks';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMe } from '../auth/api';
 import { membersListQuery, memberQuery } from './api';
 import { MemberProfile, type EditState } from './MemberProfile';
@@ -29,12 +31,34 @@ function LoadError({ error }: { error: Error }) {
   );
 }
 
+const LOGIN_FILTERS: { value: MemberLoginFilter | ''; label: string }[] = [
+  { value: '', label: 'Everyone' },
+  { value: 'none', label: 'No login' },
+  { value: 'invited', label: 'Invited, not signed in yet' },
+  { value: 'active', label: 'Active' },
+  { value: 'disabled', label: 'Disabled' },
+  { value: 'admin', label: 'Admins' },
+];
+
+/** What the list is narrowed to. Kept in the URL, so Back from a profile returns to it. */
+export interface MembersSearch {
+  q?: string;
+  login?: MemberLoginFilter;
+}
+
 /** The member list, scoped by the API to what this user may see. */
-export function MembersPage() {
-  const [search, setSearch] = useState('');
-  const [q] = useDebouncedValue(search.trim(), 300);
+export function MembersPage({
+  q = '',
+  login,
+  onChange,
+}: MembersSearch & { onChange: (change: MembersSearch) => void }) {
+  const [search, setSearch] = useState(q);
+  const [debounced] = useDebouncedValue(search.trim(), 300);
+  useEffect(() => {
+    if (debounced !== q) onChange({ q: debounced || undefined });
+  }, [debounced, q, onChange]);
   const [showArchived, setShowArchived] = useState(false);
-  const list = useInfiniteQuery(membersListQuery(q, showArchived));
+  const list = useInfiniteQuery(membersListQuery(q, showArchived, login));
   const members = list.data?.pages.flatMap((p) => p.items) ?? [];
   const { data: me } = useMe();
   const canAdd = me?.capabilities.includes('members.create') === true;
@@ -53,6 +77,15 @@ export function MembersPage() {
         value={search}
         onChange={(e) => {
           setSearch(e.currentTarget.value);
+        }}
+      />
+      <NativeSelect
+        label="Login"
+        data={LOGIN_FILTERS}
+        value={login ?? ''}
+        onChange={(e) => {
+          // '' (Everyone) isn't a filter, so it parses to undefined.
+          onChange({ login: MemberLoginFilterSchema.safeParse(e.currentTarget.value).data });
         }}
       />
       <Switch

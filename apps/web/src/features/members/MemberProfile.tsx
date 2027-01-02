@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { ArchiveActions } from './ArchiveActions';
 import { useMe } from '../auth/api';
 import { MemberEditForm } from './MemberEditForm';
+import { LoginCard } from '../users/LoginCard';
 import { PrivacyPanel } from './PrivacyPanel';
 
 const ROLE_LABEL = { member: 'Member', leader: 'Leader' } as const;
@@ -190,6 +191,7 @@ export function MemberProfile({ member, edit }: { member: MemberDetail; edit?: E
           </Stack>
         )}
       </Card>
+      {!editing && <LoginCard member={member} />}
       {!editing && <PrivacyPanel member={member} />}
       {!editing && <HistoryLink memberId={member.id} />}
       {!editing && <ArchiveActions member={member} />}

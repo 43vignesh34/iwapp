@@ -114,13 +114,6 @@ export const MATRIX: MatrixRow[] = [
     expect: ALL_SIGNED_IN(204),
   },
   {
-    method: 'GET',
-    route: '/api/v1/users',
-    url: () => '/api/v1/users',
-    // Leaders list logins in their own scope (ADR 0017); out-of-scope leaders get their own.
-    expect: { ...ALL_SIGNED_IN(200), member: 403 },
-  },
-  {
     method: 'POST',
     route: '/api/v1/users',
     url: () => '/api/v1/users',
@@ -133,15 +126,9 @@ export const MATRIX: MatrixRow[] = [
   },
   {
     method: 'GET',
-    route: '/api/v1/users/{id}',
-    url: (fx) => `/api/v1/users/${fx.memberUserId}`,
-    // member@'s login, in Dwarka. Members never see logins, not even their own.
-    expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
-  },
-  {
-    method: 'GET',
     route: '/api/v1/members/{id}/login',
     url: (fx) => `/api/v1/members/${fx.dwarkaMemberId}/login`,
+    // member@'s login, in Dwarka. Members never see logins, not even their own.
     expect: { ...ALL_SIGNED_IN(200), member: 403, leaderOutOfScope: 403 },
   },
   ...(['disable', 'enable'] as const).map((action): MatrixRow => ({

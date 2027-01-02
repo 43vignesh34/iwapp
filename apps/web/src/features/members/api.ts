@@ -4,6 +4,7 @@ import {
   MemberListResponseSchema,
   type CreateMemberBody,
   type MemberDetail,
+  type MemberLoginFilter,
   type SetVisibilityBody,
   type UpdateMemberBody,
 } from '@iwapp/shared';
@@ -13,18 +14,20 @@ import { api } from '../../lib/api';
 /** Server state lives in TanStack Query (spec §7). Query keys name what's cached. */
 export const memberKeys = {
   all: ['members'] as const,
-  list: (q: string, includeArchived = false) => ['members', 'list', q, includeArchived] as const,
+  list: (q: string, includeArchived = false, login?: MemberLoginFilter) =>
+    ['members', 'list', q, includeArchived, login] as const,
   detail: (id: string) => ['members', 'detail', id] as const,
 };
 
-export const membersListQuery = (q: string, includeArchived = false) =>
+export const membersListQuery = (q: string, includeArchived = false, login?: MemberLoginFilter) =>
   infiniteQueryOptions({
-    queryKey: memberKeys.list(q, includeArchived),
+    queryKey: memberKeys.list(q, includeArchived, login),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams({ limit: '30' });
       if (q) params.set('q', q);
       if (includeArchived) params.set('includeArchived', 'true');
+      if (login) params.set('login', login);
       if (pageParam) params.set('cursor', pageParam);
       return api(`/members?${params.toString()}`, { schema: MemberListResponseSchema });
     },

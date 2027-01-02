@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { App } from '../../App';
-import { handlers, meAs, server } from '../../test/msw';
+import { handlers, meAs, memberDetail, server } from '../../test/msw';
 
 const id = (n: number) => `0193a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const RADHA: UserDetail = {
@@ -28,11 +28,17 @@ const admin = meAs(
 const problem = (status: number, code: string) =>
   HttpResponse.json({ type: 'about:blank', title: code, status, code, requestId: 'r' }, { status });
 
+/** Radha's profile, seen by someone who may edit all of it, so the Login card shows. */
+const profile = http.get('*/api/v1/members/:id', () =>
+  HttpResponse.json(memberDetail({ id: RADHA.personId, displayName: 'Radha', editable: 'all' })),
+);
+
 /** A tiny stand-in for the API: one login, whose status the POSTs change. Records what was sent. */
 function loginApi(start: UserDetail, sent: { action: string; ifMatch: string | null }[] = []) {
   let user = start;
   return [
-    http.get('*/api/v1/users/:id', () => HttpResponse.json(user)),
+    profile,
+    http.get('*/api/v1/members/:id/login', () => HttpResponse.json({ login: user })),
     http.post('*/api/v1/users/:id/:action', ({ params, request }) => {
       const action = String(params.action);
       sent.push({ action, ifMatch: request.headers.get('if-match') });
@@ -45,14 +51,14 @@ function loginApi(start: UserDetail, sent: { action: string; ifMatch: string | n
     }),
   ];
 }
-const renderLogin = (userId: string) =>
-  render(<App history={createMemoryHistory({ initialEntries: [`/admin/users/${userId}`] })} />);
+const renderProfile = () =>
+  render(<App history={createMemoryHistory({ initialEntries: [`/members/${RADHA.personId}`] })} />);
 
 describe('Disable and Enable on a login (ADR 0018)', () => {
   it('disables after a confirm, sending If-Match, then offers Enable', async () => {
     const sent: { action: string; ifMatch: string | null }[] = [];
     server.use(handlers.me(leader), ...loginApi(RADHA, sent));
-    renderLogin(RADHA.id);
+    renderProfile();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Disable' }));
     const dialog = await screen.findByRole('dialog', { name: "Disable Radha's login?" });
@@ -67,40 +73,44 @@ describe('Disable and Enable on a login (ADR 0018)', () => {
   it('Cancel closes the dialog and changes nothing', async () => {
     const sent: { action: string; ifMatch: string | null }[] = [];
     server.use(handlers.me(leader), ...loginApi(RADHA, sent));
-    renderLogin(RADHA.id);
+    renderProfile();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Disable' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(sent).toEqual([]);
-    expect(screen.getByText('active')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Login' })).getByText('active'),
+    ).toBeInTheDocument();
   });
 
   it('enables a disabled login straight away (no confirm needed)', async () => {
     server.use(handlers.me(leader), ...loginApi({ ...RADHA, status: 'disabled' }));
-    renderLogin(RADHA.id);
+    renderProfile();
     await userEvent.click(await screen.findByRole('button', { name: 'Enable' }));
     expect(await screen.findByRole('button', { name: 'Disable' })).toBeInTheDocument();
-    expect(screen.getByText('active')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Login' })).getByText('active'),
+    ).toBeInTheDocument();
   });
 
   it('offers nothing on your own login', async () => {
     server.use(handlers.me(leader), ...loginApi({ ...RADHA, id: leader.user.id }));
-    renderLogin(leader.user.id);
-    await screen.findByRole('heading', { level: 2, name: 'Radha' });
+    renderProfile();
+    await screen.findByText(RADHA.email);
     expect(screen.queryByRole('button', { name: /Disable|Enable/ })).toBeNull();
   });
 
   it("offers Disable on an admin's login to admins only", async () => {
     const adminLogin = { ...RADHA, isAdmin: true };
     server.use(handlers.me(leader), ...loginApi(adminLogin));
-    const { unmount } = renderLogin(RADHA.id);
-    await screen.findByRole('heading', { level: 2, name: 'Radha' });
+    const { unmount } = renderProfile();
+    await screen.findByText(RADHA.email);
     expect(screen.queryByRole('button', { name: 'Disable' })).toBeNull();
     unmount();
 
     server.use(handlers.me(admin), ...loginApi(adminLogin));
-    renderLogin(RADHA.id);
+    renderProfile();
     expect(await screen.findByRole('button', { name: 'Disable' })).toBeInTheDocument();
   });
 
@@ -108,14 +118,17 @@ describe('Disable and Enable on a login (ADR 0018)', () => {
     let gets = 0;
     server.use(
       handlers.me(leader),
-      http.get('*/api/v1/users/:id', () => {
+      profile,
+      http.get('*/api/v1/members/:id/login', () => {
         gets += 1;
         // The second load shows what the other person did.
-        return HttpResponse.json(gets === 1 ? RADHA : { ...RADHA, status: 'disabled', version: 4 });
+        return HttpResponse.json({
+          login: gets === 1 ? RADHA : { ...RADHA, status: 'disabled', version: 4 },
+        });
       }),
       http.post('*/api/v1/users/:id/disable', () => problem(412, 'VERSION_MISMATCH')),
     );
-    renderLogin(RADHA.id);
+    renderProfile();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Disable' }));
     await userEvent.click(

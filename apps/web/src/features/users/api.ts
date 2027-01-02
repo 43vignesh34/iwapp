@@ -1,72 +1,58 @@
 import {
+  MemberLoginResponseSchema,
   UserDetailSchema,
-  UserListResponseSchema,
   type InviteUserBody,
   type UserDetail,
 } from '@iwapp/shared';
-import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { memberKeys } from '../members/api';
 
-export const userKeys = {
-  all: ['users'] as const,
-  list: (q: string) => ['users', 'list', q] as const,
-  detail: (id: string) => ['users', 'detail', id] as const,
-};
+export const loginKey = (personId: string) => ['logins', personId] as const;
 
-/** Logins the API lets this user see (all for admins; their scope for leaders), paged. */
-export const usersListQuery = (q: string) =>
-  infiniteQueryOptions({
-    queryKey: userKeys.list(q),
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => {
-      const params = new URLSearchParams({ limit: '30' });
-      if (q) params.set('q', q);
-      if (pageParam) params.set('cursor', pageParam);
-      return api(`/users?${params.toString()}`, { schema: UserListResponseSchema });
-    },
-    getNextPageParam: (last) => last.nextCursor,
-  });
-
-export const userQuery = (id: string) =>
+/** A member's login, or null if they have none (ADR 0030). Only for viewers who may see it. */
+export const loginQuery = (personId: string) =>
   queryOptions({
-    queryKey: userKeys.detail(id),
-    queryFn: () => api(`/users/${id}`, { schema: UserDetailSchema }),
-    // A 403/404 won't fix itself on retry; show the message straight away.
-    retry: false,
+    queryKey: loginKey(personId),
+    queryFn: async () =>
+      (await api(`/members/${personId}/login`, { schema: MemberLoginResponseSchema })).login,
   });
+
+/** Shows the changed login, and refreshes the member lists, which can be filtered by login. */
+async function refreshed(queryClient: QueryClient, login: UserDetail) {
+  queryClient.setQueryData(loginKey(login.personId), login);
+  await queryClient.invalidateQueries({ queryKey: [...memberKeys.all, 'list'] });
+  return login;
+}
 
 /**
  * Adds a login (POST /users). Nothing is emailed: the adder tells the person to sign in.
  * `idempotencyKey`: the same key for a retry of the same add, so it can't happen twice.
  */
-export async function addUser(
+export async function addLogin(
   queryClient: QueryClient,
   body: InviteUserBody,
-  idempotencyKey?: string,
+  idempotencyKey: string,
 ): Promise<UserDetail> {
-  const user = await api('/users', {
+  const login = await api('/users', {
     method: 'POST',
     body,
     idempotencyKey,
     schema: UserDetailSchema,
   });
-  queryClient.setQueryData(userKeys.detail(user.id), user);
-  await queryClient.invalidateQueries({ queryKey: [...userKeys.all, 'list'] });
-  return user;
+  return refreshed(queryClient, login);
 }
 
 /** Switches a login off (signing them out everywhere) or on again (ADR 0018). */
-export async function changeUserStatus(
+export async function changeLoginStatus(
   queryClient: QueryClient,
-  user: Pick<UserDetail, 'id' | 'version'>,
+  login: Pick<UserDetail, 'id' | 'version'>,
   action: 'disable' | 'enable',
 ): Promise<UserDetail> {
-  const updated = await api(`/users/${user.id}/${action}`, {
+  const updated = await api(`/users/${login.id}/${action}`, {
     method: 'POST',
-    ifMatch: user.version,
+    ifMatch: login.version,
     schema: UserDetailSchema,
   });
-  queryClient.setQueryData(userKeys.detail(updated.id), updated);
-  await queryClient.invalidateQueries({ queryKey: [...userKeys.all, 'list'] });
-  return updated;
+  return refreshed(queryClient, updated);
 }

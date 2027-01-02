@@ -4,10 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError } from '../../lib/api';
 import { useMe } from '../auth/api';
-import { changeUserStatus, userKeys } from './api';
+import { changeLoginStatus, loginKey } from './api';
 
 const STALE =
-  'Someone else changed this login. The page now shows the latest; try again if you still need to.';
+  'Someone else changed this login. It now shows the latest; try again if you still need to.';
 
 /** What a failed disable or enable means to the person who pressed it (spec §6). */
 function messageFor(error: unknown): { text: string; reload: boolean } {
@@ -27,7 +27,7 @@ function messageFor(error: unknown): { text: string; reload: boolean } {
 }
 
 /**
- * Disable / Enable on a login's page (ADR 0018). Hidden on your own login, and on an admin's
+ * Disable / Enable on the Login card (ADR 0018, 0030). Hidden on your own login, and on an admin's
  * unless you're an admin. The API checks every rule again; this only avoids offering a button
  * that can't work.
  */
@@ -46,11 +46,11 @@ export function StatusActions({ user }: { user: UserDetail }) {
     setPending(true);
     setError(null);
     try {
-      await changeUserStatus(queryClient, user, action);
+      await changeLoginStatus(queryClient, user, action);
     } catch (e) {
       const { text, reload } = messageFor(e);
       setError(text);
-      if (reload) await queryClient.invalidateQueries({ queryKey: userKeys.detail(user.id) });
+      if (reload) await queryClient.invalidateQueries({ queryKey: loginKey(user.personId) });
     } finally {
       setPending(false);
       setConfirming(false);
