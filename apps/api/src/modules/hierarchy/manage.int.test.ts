@@ -440,3 +440,151 @@ describe('GET /members/leader-candidates', () => {
     );
   });
 });
+
+const read = async (unitId: string) => call(admin, 'GET', `/units/${unitId}`);
+
+describe('POST /units/{id}/move', () => {
+  const move = (unit: UnitDetail, body: object) =>
+    call(admin, 'POST', `/units/${unit.id}/move`, body, ifMatch(unit.version));
+
+  it('H11, H15: moves a BV with its people; access follows at once', async () => {
+    const [from, to] = [await person(), await person()];
+    const circle = await unitIdOf(ctx.database, 'Circle 1');
+    const old = await newUnit('sector', 'Move from', circle, from.personId);
+    const target = await newUnit('sector', 'Move to', circle, to.personId);
+    const bv = await newUnit('bhakti_vriksha', 'Moving BV', old.id);
+    await newUnit('bhakti_vriksha', 'Staying BV', old.id);
+    const member = await person({ bv: bv.id });
+    const canOpen = async (email: string) =>
+      (await call(await signIn(ctx.app, email), 'GET', `/members/${member.personId}`)).statusCode;
+    expect([await canOpen(from.email), await canOpen(to.email)]).toEqual([200, 403]);
+
+    const res = await move(bv, { parentId: target.id });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({
+      parentName: 'Move to',
+      leaders: bv.leaders,
+      memberCount: 2,
+    });
+    expect([await canOpen(from.email), await canOpen(to.email)]).toEqual([403, 200]);
+    const [entry] = await auditOf(bv.id, 'unit.move');
+    expect(entry?.changes).toEqual({ parentId: { old: old.id, new: target.id } });
+  });
+
+  it('H12 to H14: asks about a sector, then a circle, it would leave empty', async () => {
+    const circle = await newUnit('circle', 'Emptied circle');
+    const sector = await newUnit('sector', 'Emptied sector', circle.id);
+    const bv = await newUnit('bhakti_vriksha', 'Last BV', sector.id);
+    const body = { parentId: sector11 };
+
+    expect((await move(bv, body)).json()).toMatchObject({
+      status: 409,
+      code: 'SECTOR_WOULD_BE_EMPTY',
+    });
+    expect((await move(bv, { ...body, emptySector: 'archive' })).json()).toMatchObject({
+      status: 409,
+      code: 'CIRCLE_WOULD_BE_EMPTY',
+    });
+    // Each refusal changed nothing: not the BV, and not the sector "archived" on the way.
+    expect((await read(bv.id)).json()).toEqual(bv);
+    expect((await read(sector.id)).json()).toMatchObject({ version: sector.version });
+
+    const answers = { emptySector: 'archive', emptyCircle: 'keep' };
+    expect((await move(bv, { ...body, ...answers })).statusCode).toBe(200);
+    expect((await read(sector.id)).statusCode).toBe(404);
+    expect((await read(circle.id)).json()).toMatchObject({ leaders: circle.leaders });
+  });
+
+  it('H12: a sector that is kept stays, empty, with its leader', async () => {
+    const sector = await newUnit('sector', 'Kept sector', await unitIdOf(ctx.database, 'Circle 1'));
+    const bv = await newUnit('bhakti_vriksha', 'Leaving BV', sector.id);
+    const res = await move(bv, { parentId: sector11, emptySector: 'keep' });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await read(sector.id)).json()).toMatchObject({
+      leaders: sector.leaders,
+      memberCount: 0,
+    });
+  });
+
+  it('moves only BVs, and only into a sector', async () => {
+    const sector = await newUnit('sector', 'Fixed', await unitIdOf(ctx.database, 'Circle 1'));
+    const circle = await unitIdOf(ctx.database, 'Circle 2');
+    expect((await move(sector, { parentId: circle })).json()).toMatchObject({
+      code: 'ONLY_BV_MOVES',
+    });
+    const bv = await newUnit('bhakti_vriksha', 'Not into a circle', sector11);
+    expect((await move(bv, { parentId: circle })).json()).toMatchObject({
+      code: 'WRONG_PARENT_KIND',
+    });
+  });
+});
+
+describe('POST /units/{id}/archive', () => {
+  const archive = (unit: UnitDetail, body: object = {}) =>
+    call(admin, 'POST', `/units/${unit.id}/archive`, body, ifMatch(unit.version));
+
+  it('H16, H23: a BV leaves the list and its people leave it; history and name survive', async () => {
+    const bv = await newUnit('bhakti_vriksha', 'Closing BV', sector11);
+    const member = await person({ bv: bv.id });
+    const res = await archive(bv);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({
+      archived: [{ id: bv.id, kind: 'bhakti_vriksha', name: 'Closing BV' }],
+    });
+    expect((await read(bv.id)).statusCode).toBe(404);
+    for (const personId of [member.personId, firstLeader(bv)]) {
+      const rows = (await membershipsOf(personId)).filter((m) => m.unitId === bv.id);
+      expect(rows.length).toBeGreaterThan(0); // kept as history
+      for (const m of rows) expect(m).toMatchObject({ endReason: 'Unit archived' });
+    }
+    const [entry] = await auditOf(bv.id, 'unit.archive');
+    expect(entry?.changes).toMatchObject({ people: { old: 2, new: 0 } });
+    await newUnit('bhakti_vriksha', 'Closing BV', sector11); // H23: the name is free again
+  });
+
+  it('H35: a sector takes its BVs with it, and its leader is free to lead again', async () => {
+    const sector = await newUnit('sector', 'Closing', await unitIdOf(ctx.database, 'Circle 1'));
+    const one = await newUnit('bhakti_vriksha', 'Closing one', sector.id);
+    const two = await newUnit('bhakti_vriksha', 'Closing two', sector.id);
+    const res = await archive(sector);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<{ archived: { id: string }[] }>().archived.map((u) => u.id)).toEqual([
+      sector.id,
+      one.id,
+      two.id,
+    ]);
+    const circle = await unitIdOf(ctx.database, 'Circle 1');
+    await newUnit('sector', 'Led again', circle, firstLeader(sector));
+  });
+
+  it('H36: asks about the sector when its last BV closes', async () => {
+    const circle = await unitIdOf(ctx.database, 'Circle 1');
+    const sector = await newUnit('sector', 'One BV only', circle);
+    const bv = await newUnit('bhakti_vriksha', 'The only BV', sector.id);
+    expect((await archive(bv)).json()).toMatchObject({ code: 'SECTOR_WOULD_BE_EMPTY' });
+    expect((await archive(bv, { emptySector: 'keep' })).statusCode).toBe(200);
+    expect((await read(sector.id)).json()).toMatchObject({ leaders: sector.leaders });
+  });
+
+  it('H37: refuses a circle with sectors; an empty one is fine', async () => {
+    const circle = await newUnit('circle', 'Has sectors');
+    const sector = await newUnit('sector', 'In the way', circle.id);
+    expect((await archive(circle)).json()).toMatchObject({
+      status: 409,
+      code: 'CIRCLE_HAS_SECTORS',
+    });
+    expect((await archive(sector, { emptyCircle: 'keep' })).statusCode).toBe(200);
+    expect((await archive(circle)).statusCode).toBe(200);
+  });
+
+  it('the last two BVs closing at the same moment still ask about the sector', async () => {
+    const circle = await unitIdOf(ctx.database, 'Circle 1');
+    const sector = await newUnit('sector', 'Two at once', circle);
+    const bvs = [
+      await newUnit('bhakti_vriksha', 'At once one', sector.id),
+      await newUnit('bhakti_vriksha', 'At once two', sector.id),
+    ];
+    const results = await Promise.all(bvs.map((bv) => archive(bv)));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+  });
+});

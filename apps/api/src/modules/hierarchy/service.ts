@@ -1,7 +1,10 @@
 import type { Db, DbOrTx } from '@iwapp/db';
 import type {
+  ArchiveUnitBody,
+  ArchiveUnitResponse,
   CreateUnitBody,
   HandoverBody,
+  MoveUnitBody,
   UnitDetail,
   UnitKind,
   UnitListResponse,
@@ -350,4 +353,110 @@ export async function endLeaderships(tx: DbOrTx, ctx: Ctx, personId: string): Pr
     });
     await recordLeaderChange(tx, ctx, unit, 'unit.removeLeader', { old: personId, new: null });
   }
+}
+
+/** Archives one unit: its members and leaders leave it, and its history stays. */
+async function archiveOne(tx: DbOrTx, ctx: Ctx, unit: repo.UnitRecord): Promise<void> {
+  const by = ctx.actor.userId;
+  const people = await repo.endAllMemberships(tx, unit.id, by);
+  if (!(await repo.updateUnitIfVersion(tx, unit.id, unit.version, { active: false }, by))) {
+    throw versionMismatch();
+  }
+  await recordAudit(tx, {
+    actorId: by,
+    action: 'unit.archive',
+    entity: 'org_unit',
+    entityId: unit.id,
+    changes: { active: { old: true, new: false }, people: { old: people, new: 0 } },
+    requestId: ctx.requestId,
+  });
+}
+
+/**
+ * A change just took a unit out of `parentId`. If that left the sector with no BVs, do what the
+ * user answered: keep it or archive it. Archiving it may empty the circle, so ask the same about
+ * that. With no answer yet, refuse: the whole transaction rolls back, and the app asks.
+ * Returns the units it archived.
+ */
+async function settleEmptied(
+  tx: DbOrTx,
+  ctx: Ctx,
+  parentId: string | null,
+  answers: ArchiveUnitBody,
+): Promise<repo.UnitRecord[]> {
+  const parent = parentId ? await repo.findActiveUnit(tx, parentId) : undefined;
+  if (!parent || (await repo.activeChildren(tx, parent.id)).length > 0) return [];
+  const isSector = parent.kind === 'sector';
+  const answer = isSector ? answers.emptySector : answers.emptyCircle;
+  if (answer === undefined) {
+    throw new AppError(
+      'conflict',
+      isSector ? 'SECTOR_WOULD_BE_EMPTY' : 'CIRCLE_WOULD_BE_EMPTY',
+      `This leaves ${parent.name} with no ${isSector ? 'Bhakti Vrikshas' : 'sectors'}. Keep it or archive it?`,
+    );
+  }
+  if (answer === 'keep') return [];
+  await archiveOne(tx, ctx, parent);
+  return [parent, ...(await settleEmptied(tx, ctx, parent.parentId, answers))];
+}
+
+/** Moves a BV to another sector, with its leaders and members. */
+export async function moveUnit(
+  db: Db,
+  ctx: Ctx,
+  unitId: string,
+  expectedVersion: number,
+  { parentId, ...answers }: MoveUnitBody,
+): Promise<UnitDetail> {
+  assertAllowed(ctx.actor, 'unit.manage');
+  return db.transaction(async (tx) => {
+    await repo.lockHierarchy(tx);
+    const unit = await unitToChange(tx, unitId, expectedVersion);
+    if (unit.kind !== 'bhakti_vriksha') {
+      throw new AppError('invalid', 'ONLY_BV_MOVES', 'Only a Bhakti Vriksha can be moved.');
+    }
+    if (unit.parentId === parentId) return getUnit(tx, ctx, unitId); // already there
+    await parentFor(tx, unit.kind, parentId);
+    const by = ctx.actor.userId;
+    if (!(await repo.updateUnitIfVersion(tx, unitId, expectedVersion, { parentId }, by))) {
+      throw versionMismatch();
+    }
+    await recordAudit(tx, {
+      actorId: by,
+      action: 'unit.move',
+      entity: 'org_unit',
+      entityId: unitId,
+      changes: { parentId: { old: unit.parentId, new: parentId } },
+      requestId: ctx.requestId,
+    });
+    await settleEmptied(tx, ctx, unit.parentId, answers);
+    return getUnit(tx, ctx, unitId);
+  });
+}
+
+/** Archives a unit. A sector takes its BVs with it; a circle must have no sectors left. */
+export async function archiveUnit(
+  db: Db,
+  ctx: Ctx,
+  unitId: string,
+  expectedVersion: number,
+  answers: ArchiveUnitBody,
+): Promise<ArchiveUnitResponse> {
+  assertAllowed(ctx.actor, 'unit.manage');
+  return db.transaction(async (tx) => {
+    await repo.lockHierarchy(tx);
+    const unit = await unitToChange(tx, unitId, expectedVersion);
+    const children = await repo.activeChildren(tx, unitId);
+    if (unit.kind === 'circle' && children.length > 0) {
+      throw new AppError(
+        'conflict',
+        'CIRCLE_HAS_SECTORS',
+        `${unit.name} still has sectors. Archive them first.`,
+      );
+    }
+    const archived = [unit, ...children];
+    for (const u of archived) await archiveOne(tx, ctx, u);
+    archived.push(...(await settleEmptied(tx, ctx, unit.parentId, answers)));
+    return { archived: archived.map(({ id, kind, name }) => ({ id, kind, name })) };
+  });
 }

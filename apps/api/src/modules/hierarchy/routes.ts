@@ -1,7 +1,10 @@
 import {
   AddLeaderBodySchema,
+  ArchiveUnitBodySchema,
+  ArchiveUnitResponseSchema,
   CreateUnitBodySchema,
   HandoverBodySchema,
+  MoveUnitBodySchema,
   RenameUnitBodySchema,
   UnitDetailSchema,
   UnitListResponseSchema,
@@ -14,11 +17,13 @@ import { AppError } from '../../errors.ts';
 import { etagOf, expectedVersion } from '../../if-match.ts';
 import {
   addLeader,
+  archiveUnit,
   createUnit,
   getUnit,
   handOver,
   listUnitMembers,
   listUnits,
+  moveUnit,
   removeLeader,
   renameUnit,
   type Ctx,
@@ -169,6 +174,50 @@ export const hierarchyRoutes: FastifyPluginCallbackZod = (app, _options, done) =
       );
       return reply.header('etag', etagOf(unit.version)).send(unit);
     },
+  );
+
+  app.post(
+    '/units/:id/move',
+    {
+      schema: {
+        tags: ['units'],
+        params: IdParams,
+        headers: IfMatch,
+        body: MoveUnitBodySchema,
+        response: { 200: UnitDetailSchema },
+      },
+    },
+    async (request, reply) => {
+      const unit = await moveUnit(
+        app.db,
+        ctxOf(request),
+        request.params.id,
+        expectedVersion(request.headers['if-match']),
+        request.body,
+      );
+      return reply.header('etag', etagOf(unit.version)).send(unit);
+    },
+  );
+
+  app.post(
+    '/units/:id/archive',
+    {
+      schema: {
+        tags: ['units'],
+        params: IdParams,
+        headers: IfMatch,
+        body: ArchiveUnitBodySchema,
+        response: { 200: ArchiveUnitResponseSchema },
+      },
+    },
+    async (request) =>
+      archiveUnit(
+        app.db,
+        ctxOf(request),
+        request.params.id,
+        expectedVersion(request.headers['if-match']),
+        request.body,
+      ),
   );
 
   done();

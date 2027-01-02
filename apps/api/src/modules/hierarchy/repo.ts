@@ -430,3 +430,28 @@ export async function unitsLedBy(db: DbOrTx, personId: string) {
       ),
     );
 }
+
+/** The active units directly under this one. */
+export async function activeChildren(db: DbOrTx, unitId: string) {
+  return db
+    .select({
+      id: orgUnit.id,
+      kind: orgUnit.kind,
+      name: orgUnit.name,
+      parentId: orgUnit.parentId,
+      version: orgUnit.version,
+    })
+    .from(orgUnit)
+    .where(and(eq(orgUnit.parentId, unitId), eq(orgUnit.active, true)))
+    .orderBy(asc(orgUnit.name));
+}
+
+/** Ends every active membership of a unit, leaders included. Returns how many people were in it. */
+export async function endAllMemberships(tx: DbOrTx, unitId: string, by: string): Promise<number> {
+  const rows = await tx
+    .update(membership)
+    .set(ended(by, 'Unit archived'))
+    .where(and(eq(membership.unitId, unitId), isNull(membership.endDate)))
+    .returning({ personId: membership.personId });
+  return new Set(rows.map((r) => r.personId)).size;
+}
