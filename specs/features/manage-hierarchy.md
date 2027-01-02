@@ -40,7 +40,7 @@ Every rule here was stated by the developer, or comes from the source named besi
 ### Move
 
 - A BV can move to another sector. Its leaders and members move with it.
-- Moving a whole sector to another circle is not part of C1.
+- A sector never moves to another circle (ADR 0029).
 - **If the move leaves the old sector with no BVs, the admin is asked whether to keep the sector or archive it.** If that leaves the circle empty, they are asked the same about the circle.
 - The move and any archiving are saved in one transaction (master spec §4).
 - A sector or circle that is kept still needs its leader (ADR 0016).
@@ -111,7 +111,6 @@ Left out because they aren't decided or aren't needed yet. Each can be added lat
 
 - Unarchiving. Until then, the app asks for confirmation before archiving.
 - Archiving a circle that still has active sectors: refused for now.
-- Moving a whole sector.
 - Extra requirements for leading a sector or circle, and checking the 16 rounds.
 - Appointing and handing over the Program Director and Supervising Preacher.
 - Drill-down and the leadership posts on screen (C2).
