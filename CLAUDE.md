@@ -1,6 +1,6 @@
 # IWApp — working agreement for Claude Code
 
-IWApp is the congregation management app for ISKCON Whitefield: members, the Sector → Circle → Bhakti Vriksha hierarchy, groups and services, Gita course attendance, spiritual progress and family links.
+IWApp is the congregation management app for ISKCON Whitefield: members, the Sector → Circle → Bhakti Vriksha hierarchy, Gita course attendance, spiritual progress and family links.
 
 - **Source of truth:** `specs/IWApp_MVP_Technical_Spec.md`. Requirements: `docs/PRD_ ISKCON Congregation Database.docx`.
 - **Roadmap:** `specs/roadmap.md` traces every master-spec requirement to its status and sets the build order.

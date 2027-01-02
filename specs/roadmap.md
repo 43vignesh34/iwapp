@@ -28,6 +28,7 @@ Status legend:
 | ✅ | Done and on `main` |
 | 🔍 | Built, in an open PR awaiting review |
 | 🚧 | In progress on a branch, not yet in a PR |
+| ❌ | Dropped, with the ADR that decided it |
 | 📝 | Specified (a feature spec exists), not built |
 | ⬜ | Not started |
 | ◐ | Partly done (see notes) |
@@ -72,7 +73,7 @@ Status legend:
 
 | Deliverable | Status | Evidence / notes |
 | --- | --- | --- |
-| Member list (scoped) and profile | ◐ | **Built:** `GET /members` (admin all, leader by unit scope), `GET /members/:id`, ADR 0012; E2E checks a BV leader's scope. The list is a table with a Unit (BV) column; leaders edit members in scope (ADR 0015). **Missing:** profile tabs for family, memberships, progress and history (§7 line 298); leaders seeing members of groups they lead, and members seeing immediate family (§6 line 235). These need groups and family (M2) and progress (M3) |
+| Member list (scoped) and profile | ◐ | **Built:** `GET /members` (admin all, leader by unit scope), `GET /members/:id`, ADR 0012; E2E checks a BV leader's scope. The list is a table with a Unit (BV) column; leaders edit members in scope (ADR 0015). **Missing:** profile tabs for family, memberships, progress and history (§7 line 298); members seeing immediate family (§6 line 235). These need family (M2) and progress (M3) |
 | Member self-service: correct own contact details (journey 5) | ◐ | **Built:** `PATCH /members/:id` for own display name, locality, email and phone, with `If-Match` and audit; E2E covers "corrects own phone number". **Missing:** the rest of journey 5 (line 101), seeing own family and memberships; editing own personal fields (needs full `person` columns, B1) |
 | Full `person` columns (§5: initiated name, gender, DOB/birth year, hometown, workplace, kc_since_year, WhatsApp, notes, guardian) | ✅ | **API built (B1 PR 1):** migration 0007, `GET`/`PATCH /members/:id` carry every field plus `editable`; members change own contact and personal fields, leaders in scope all (`member.updateAll`); `specs/features/member-profile.md`, ADR 0020. **Web (B1 PR 2):** profile grouped into Contact, Personal, Spiritual and work, Notes; the edit form shows only what `editable` allows; component tests M0 minimal `person` (ADR 0006 #2); expand-only migration |
 | Create a member (admin; leader → auto-added to their unit) | ✅ | **API built (B2 PR 1):** `POST /members` (Idempotency-Key), leaders into a BV in scope (their only BV by default); ADR 0021. **Web (B2 PR 2):** Add member form (BV picker, Idempotency-Key), E2E: a BV leader adds a member |
@@ -96,25 +97,25 @@ Status legend:
 | Leader scopes (recursive CTE, per request) | ✅ | `hierarchy/repo.ts`, `plugins/actor-scope.ts` |
 | Hierarchy API: `/units` tree with counts, create a unit with its leader, rename, move, archive, **handover** (journeys 1, 7) | ✅ | ADR 0015: read-only `GET /units`, open to every signed-in user, flat with parent, leaders and roll-up member count. **ADR 0026, PRs #39 to #43:** create with leader, rename, move a BV, archive, handover, several leaders per unit. **Left out:** unarchive, moving a sector, appointing the two posts |
 | `/units/{id}/members?depth=all` | ◐ | **Built (ADR 0015):** direct members, basic details (display name, role), open to every signed-in user, cursor-paginated. **Missing:** `depth=all` |
-| Groups: `grp` table, `membership.group_id`, owner and co-owners, roles | ⬜ | Expand migration (ADR 0006 #1) |
+| ~~Groups: `grp` table, owners, roles~~ | ❌ | Dropped (ADR 0027): the app covers the hierarchy and the Gita course only |
 | Memberships with history: join/leave, end dates, `/members/{id}/memberships` | ◐ | Table has history columns; no API |
 | Family links: `relationship`, inverse derivation, `/members/{id}/family` | ⬜ | Member "request a link, admin approves" (§6) |
 | Hierarchy explorer screen | ◐ | **Built (ADR 0015):** Units screen for everyone, one tab each for circles, sectors and BVs, with leader and counts; each unit opens its members (names and roles). **Missing:** the two leadership posts at the top, drill-down to members |
 | Family graph view (Cytoscape.js) | ⬜ | Cytoscape is a new dependency: ask first |
-| Groups list and detail screens | ⬜ | |
-| **Scope change (ADR 0025):** account requests: request access, approve by linking or creating, limits on repeat requests | 📝 | `specs/features/member-requests.md`. Master spec amended 2026-12-31 (§1 D2, §6 sign-in and permissions, §5 `member_request`). Repeat-request limits wait on **Q5** |
-| **Scope change (ADR 0025):** BV move and group join requests, approvals, leader swap, past members (journey 8) | 📝 | `specs/features/member-requests.md`. Needs handover (C1) and groups with history (C3) |
+| ~~Groups list and detail screens~~ | ❌ | Dropped (ADR 0027) |
+| **Scope change (ADR 0025):** account requests: request access, approve by linking or creating, limits on repeat requests | 🚧 | `specs/features/member-requests.md`. Master spec amended 2026-12-31 (§1 D2, §6 sign-in and permissions, §5 `member_request`). Repeat-request limits wait on **Q5**; until then a declined request is deleted (ADR 0028) |
+| **Scope change (ADR 0025):** BV move requests, approvals, leader swap, past members (journey 8) | 📝 | `specs/features/member-requests.md`. Needs handover (C1, done) and the Requests page (C6). Group joins dropped (ADR 0027) |
 
 ### M3 Engagement
 
 | Deliverable | Status | Evidence / notes |
 | --- | --- | --- |
-| Courses: sessions (`course_session`) | ⬜ | Needs groups (M2) |
+| Courses: `course`, enrolment, sessions (`course_session`) | ⬜ | Own tables, not groups (ADR 0027). Needs a spec |
 | Attendance grid, bulk PUT (journey 3) | ⬜ | Mobile-first, tap targets |
 | Engagement view: attended / total, first and last, % | ⬜ | Domain unit tests (§10) |
 | Progress indicators (admin-configured) + records (journey 2) | ⬜ | Blocked in part by **Q1** |
 | Admin → Indicators screen | ⬜ | |
-| Directory: filters (unit, group, leader, locality, engagement, progress), saved filters, `/directory/search` | ⬜ | Builds on the M1 search |
+| Directory: filters (unit, leader, locality, engagement, progress), saved filters, `/directory/search` | ⬜ | Builds on the M1 search |
 | Follow-up lists | ⬜ | e.g. course ≥ 8 sessions and not in a BV (§4) |
 | CSV export (admins, audited) | ⬜ | |
 | Dashboard: counts, recent changes, follow-ups | ⬜ | **Not assigned to a milestone in the master spec**; proposed for M3 |
@@ -173,13 +174,13 @@ Status legend:
 | — | **M1 complete** | | |
 | **C1** | Hierarchy API: units tree, create with leader, handover, rename, move, archive (journeys 1, 7). **Built:** PRs #39 to #43 (`specs/features/manage-hierarchy.md`, ADR 0026). The notice to a BV whose member is promoted waits for the Requests page (C6). Left out: unarchive, moving a sector, the two posts | M2 | A0 |
 | **C2** | Hierarchy explorer screen. **Progress:** Units screen built early (PR #10); posts at the top and drill-down still to do | M2 | C1 |
-| **C3** | Groups + group memberships with history | M2 | C1 |
+| ~~**C3**~~ | ~~Groups + group memberships with history~~ Dropped (ADR 0027) | — | — |
 | **C4** | Family links + family panel; complete journey 4 | M2 | B3 |
 | **C5** | Family graph view (Cytoscape: dependency approval) | M2 | C4 |
-| **C6** | Account requests (ADR 0025, `specs/features/member-requests.md`). Scope change from the 2026-12-30 review. Repeat-request limits wait on Q5 | M2 (scope change) | A2, B3, B4 |
-| **C7** | BV move and group join requests, leader swap, past members (journey 8) | M2 (scope change) | C1, C3, C6 |
+| **C6** | Account requests (ADR 0025, `specs/features/member-requests.md`). Scope change from the 2026-12-30 review. Repeat-request limits wait on Q5; until then a declined request is deleted (ADR 0028) | M2 (scope change) | A2, B3, B4 |
+| **C7** | BV move requests, leader swap, past members (journey 8) | M2 (scope change) | C1, C6 |
 | — | **M2 complete** | | |
-| **D1** | Courses, sessions, attendance grid, engagement (journey 3) | M3 | C3 |
+| **D1** | Courses, sessions, attendance grid, engagement (journey 3) | M3 | C1 |
 | **D2** | Progress indicators + records (journey 2) | M3 | Q1 |
 | **D3** | Directory filters, saved filters, follow-up lists | M3 | D1, D2 |
 | **D4** | CSV export; dashboard; business gauges | M3 | D3 |
@@ -227,4 +228,6 @@ Status legend:
 | Leaders disable logins in scope, and disabled logins can be enabled again (spec §6 amended) | ADR 0018 |
 | Archiving keeps memberships; refused while leading or with a usable login (spec silent) | ADR 0021 |
 | The duplicate check warns but doesn't block, and looks beyond the adder's scope with basic details only | ADR 0022 |
+| No groups, services, initiatives, yatras or harinama (PRD 2.2 and 5.2 narrowed; spec amended) | ADR 0027 |
+| Account requests are deleted once answered; no repeat limits until Q5 | ADR 0028 |
 | `Idempotency-Key` is optional and applies only to create POSTs (spec §7 says "a retried POST"; it doesn't say which or whether it's required) | ADR 0019 |
