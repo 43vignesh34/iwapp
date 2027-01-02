@@ -203,6 +203,8 @@ test('journey 6: a member withdraws consent and their leader stops seeing their 
   await expect(confirm).toHaveCSS('opacity', '1');
   await confirm.getByRole('button', { name: 'Withdraw' }).click();
   await expect(page.getByText(/Consent withdrawn/)).toBeVisible();
+  // It fades out after the text appears. Checked mid-fade, it "fails" contrast on a slow runner.
+  await expect(confirm).toBeHidden();
   await expectAccessible(page);
 
   await signOut(page);
@@ -401,6 +403,7 @@ test('journey 8: a stranger asks for access, and a BV leader approves (ADR 0025)
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByRole('status')).toContainText(`${name} can now sign in with Google`);
+  await expect(dialog).toBeHidden(); // not mid-fade, as in journey 6
   await expectAccessible(page);
   await signOut(page);
 
