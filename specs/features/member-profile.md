@@ -36,6 +36,10 @@ The profile shows the fields in groups (Contact, Personal, Spiritual and work, N
 
 Under **Units**, a Bhakti Vriksha the person leads is listed once, as Leader, not also as Member. Someone who leads a sector or circle still shows the Bhakti Vriksha they belong to.
 
+**Login card (ADR 0030):** for admins, and leaders with the member in scope. It shows the login email, status, Admin badge and last sign-in, with Add login, Disable and Enable. An archived member can't be given a login. Members don't see the card.
+
+**Member list:** a Login filter (everyone, no login, invited, active, disabled, admins). The search and this filter are kept in the URL, so Back from a profile returns to the same list.
+
 ## Tests
 
 Unit: dob/birth-year rules, leader-only field detection, the `member.updateAll` rule. Integration: member edits own fields, member refused leader-only fields, leader edits all, mismatched year and future date refused, bad WhatsApp refused, audit row. Component and E2E: in the web PR.

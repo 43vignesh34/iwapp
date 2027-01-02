@@ -1,3 +1,4 @@
+import { MemberLoginFilterSchema } from '@iwapp/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   Outlet,
@@ -13,16 +14,13 @@ import { useCallback } from 'react';
 import { AuditPage } from './features/audit/AuditPage';
 import { AddMemberForm } from './features/members/AddMemberForm';
 import { PrivacyNoticePage } from './features/members/PrivacyNoticePage';
-import { MemberPage, MembersPage, ProfilePage } from './features/members/pages';
+import { MemberPage, MembersPage, ProfilePage, type MembersSearch } from './features/members/pages';
 import { AppLayout } from './features/shell/AppLayout';
 import { AddUnitForm } from './features/units/AddUnitForm';
 import { UnitMembersPage } from './features/units/UnitMembersPage';
 import { UnitsPage } from './features/units/UnitsPage';
 import { RequestAccessPage } from './features/requests/RequestAccessPage';
 import { RequestsPage } from './features/requests/RequestsPage';
-import { AddUserForm } from './features/users/AddUserForm';
-import { UserPage } from './features/users/UserPage';
-import { UsersPage } from './features/users/UsersPage';
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -93,11 +91,27 @@ const privacyRoute = createRoute({
 const membersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/members',
+  // The search and filter live in the URL (?q=radha&login=none), so Back and bookmarks keep them.
+  // undefined, not left out: the router keeps what the URL said for a key that isn't returned.
+  validateSearch: (search: Record<string, unknown>): MembersSearch => ({
+    q: typeof search.q === 'string' && search.q !== '' ? search.q : undefined,
+    login: MemberLoginFilterSchema.safeParse(search.login).data,
+  }),
   // Same rule as the menu: no capability, no page. (The API would answer 403 anyway.)
   beforeLoad: ({ context }) => {
     if (!context.me.capabilities.includes('members.view')) throw redirect({ to: '/profile' });
   },
-  component: MembersPage,
+  component: function MembersRouteComponent() {
+    const search = membersRoute.useSearch();
+    const navigate = membersRoute.useNavigate();
+    // replace: typing shouldn't add one history entry per keystroke.
+    const onChange = useCallback(
+      (change: MembersSearch) =>
+        void navigate({ search: (prev) => ({ ...prev, ...change }), replace: true }),
+      [navigate],
+    );
+    return <MembersPage {...search} onChange={onChange} />;
+  },
 });
 
 // A static path wins over $id, so /members/new never reaches the profile route.
@@ -166,62 +180,6 @@ const requestsRoute = createRoute({
   component: RequestsPage,
 });
 
-const usersRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/admin/users',
-  // The search lives in the URL (?q=radha), so Back and bookmarks keep it.
-  validateSearch: (search: Record<string, unknown>): { q?: string } =>
-    typeof search.q === 'string' && search.q !== '' ? { q: search.q } : {},
-  beforeLoad: ({ context }) => {
-    if (!context.me.capabilities.includes('users.manage')) throw redirect({ to: '/profile' });
-  },
-  component: function UsersRouteComponent() {
-    const { q = '' } = usersRoute.useSearch();
-    const navigate = usersRoute.useNavigate();
-    // replace: typing shouldn't add one history entry per keystroke.
-    const onSearch = useCallback(
-      (next: string) => void navigate({ search: next ? { q: next } : {}, replace: true }),
-      [navigate],
-    );
-    return <UsersPage q={q} onSearch={onSearch} />;
-  },
-});
-
-// A static path wins over $id, so /admin/users/new never reaches the detail route.
-const addUserRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/admin/users/new',
-  beforeLoad: ({ context }) => {
-    if (!context.me.capabilities.includes('users.manage')) throw redirect({ to: '/profile' });
-  },
-  component: function AddUserRouteComponent() {
-    const navigate = addUserRoute.useNavigate();
-    return (
-      <AddUserForm
-        onAdded={(id) =>
-          void navigate({ to: '/admin/users/$id', params: { id }, search: { added: true } })
-        }
-      />
-    );
-  },
-});
-
-const userRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/admin/users/$id',
-  // ?added=true right after Add user, to show "Ask them to sign in".
-  validateSearch: (search: Record<string, unknown>): { added?: boolean } =>
-    search.added === true || search.added === 'true' ? { added: true } : {},
-  beforeLoad: ({ context }) => {
-    if (!context.me.capabilities.includes('users.manage')) throw redirect({ to: '/profile' });
-  },
-  component: function UserRouteComponent() {
-    const { id } = userRoute.useParams();
-    const { added = false } = userRoute.useSearch();
-    return <UserPage id={id} justAdded={added} />;
-  },
-});
-
 const auditRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/admin/audit',
@@ -253,9 +211,6 @@ const routeTree = rootRoute.addChildren([
     addUnitRoute,
     unitRoute,
     requestsRoute,
-    usersRoute,
-    addUserRoute,
-    userRoute,
     auditRoute,
   ]),
 ]);

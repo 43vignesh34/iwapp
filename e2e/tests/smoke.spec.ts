@@ -99,34 +99,31 @@ test('a BV leader adds a login in their BV, disables it and enables it again (AD
 }, testInfo) => {
   await signInAs(page, 'Leader');
   await openMenu(page);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click();
-  await expect(page.getByRole('heading', { name: 'Users with app access' })).toBeVisible();
-  // Leaders have logins too (ADR 0026), so note who already has one.
-  const withLogin = page.getByRole('row').filter({ has: page.getByRole('cell') });
-  await expect(withLogin.first()).toBeVisible();
-  const taken = await withLogin.getByRole('link').allTextContents();
-  await page.getByRole('link', { name: 'Add user' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Members' })
+    .click();
+  // The first member without a login; the phone run then finds the next one (one database).
+  await page.getByRole('combobox', { name: 'Login' }).selectOption('No login');
+  await expect(page).toHaveURL(/login=none/);
+  await expect(page.getByRole('link', { name: 'Member', exact: true })).toHaveCount(0); // has one
+  const first = page.getByRole('row').getByRole('link').first();
+  const name = (await first.textContent()) ?? '';
+  await expectAccessible(page);
+  await first.click();
 
-  await expect(page.getByRole('heading', { name: 'Add user' })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /Admin/ })).toHaveCount(0); // leaders never grant Admin
-  await page.getByRole('combobox', { name: 'Member' }).click();
-  // The picker shows only the leader's scope: every option is in Dwarka. Take the first person
-  // without a login; the phone run then skips the one the desktop run added (one database).
-  const options = page.getByRole('option').filter({ hasText: 'Dwarka Bhakti Vriksha' });
-  await expect(options.first()).toBeVisible();
-  const names = (await options.allTextContents()).map((o) => o.replace(/ \(.*\)$/, ''));
-  const index = names.findIndex((n) => !taken.includes(n));
-  const name = names[index] ?? '';
-  const choice = options.nth(index);
-  await choice.click();
+  const card = page.getByRole('region', { name: 'Login' });
+  await card.getByRole('button', { name: 'Add login' }).click();
+  await expect(card.getByRole('checkbox', { name: /Admin/ })).toHaveCount(0); // leaders never grant Admin
   const email = `e2e-${testInfo.project.name}@iwapp.test`;
   await page.getByRole('textbox', { name: 'Login email' }).fill(email);
-  await page.getByRole('button', { name: 'Add user' }).click();
+  await expectAccessible(page);
+  await card.getByRole('button', { name: 'Add login' }).click();
 
   await expect(page.getByRole('status')).toContainText(
     `Ask ${name} to sign in with Google using ${email}.`,
   );
-  await expect(page.getByText('invited')).toBeVisible();
+  await expect(card.getByText('invited')).toBeVisible();
   await expectAccessible(page);
 
   // Disable needs a confirm (the dialog is checked for accessibility too); Enable doesn't.
@@ -143,10 +140,10 @@ test('a BV leader adds a login in their BV, disables it and enables it again (AD
   // They never signed in, so enabling puts the login back to invited.
   await expect(page.getByText('invited', { exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Back to Users' }).click();
-  await expect(page.getByRole('row').filter({ hasText: email })).toContainText('invited');
-  // The list shows every status badge (invited, active), so axe checks all their colours.
-  await expectAccessible(page);
+  // Back returns to the same filtered list. They have a login now, so they're no longer on it.
+  await page.goBack();
+  await expect(page.getByRole('combobox', { name: 'Login' })).toHaveValue('none');
+  await expect(page.getByRole('row').getByRole('link', { name, exact: true })).toHaveCount(0);
 });
 
 test('a BV leader adds a member to their BV, archives them and brings them back (ADR 0021)', async ({
@@ -326,14 +323,14 @@ test("a BV leader adds and removes a leader; a unit's only leader can't be disab
 
   // H30: the test circle leader is the only leader of Circle 1.
   await signInAs(page, 'Admin');
-  await page.goto('/admin/users');
-  await page.getByLabel('Search').fill('Test Circle Leader');
-  const row = page.getByRole('row').filter({ hasText: 'circle-leader@iwapp.test' });
-  await row.getByRole('link').click();
+  // Search finds the login email too.
+  await page.goto('/members?q=circle-leader@iwapp.test');
+  await page.getByRole('row').getByRole('link').first().click();
   await page.getByRole('button', { name: 'Disable' }).click();
   await dialog.getByRole('button', { name: 'Disable' }).click();
   await expect(page.getByRole('alert')).toContainText('the only leader of Circle 1');
-  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  const login = page.getByRole('region', { name: 'Login' });
+  await expect(login.getByText('active', { exact: true })).toBeVisible();
 });
 
 test('someone without a login asks for access, and withdraws (ADR 0025, 0028)', async ({

@@ -1,36 +1,17 @@
 import type { Db, DbOrTx } from '@iwapp/db';
-import type {
-  InviteUserBody,
-  MemberLoginResponse,
-  UserDetail,
-  UserListQuery,
-  UserListResponse,
-} from '@iwapp/shared';
+import type { InviteUserBody, MemberLoginResponse, UserDetail } from '@iwapp/shared';
 import { uniqueViolation } from '../../db-errors.ts';
 import { AppError } from '../../errors.ts';
 import { recordAudit } from '../audit/index.ts';
 import { revokeAllForUser, type Actor } from '../auth/index.ts';
 import { activeUnitIdsOf, endLeaderships } from '../hierarchy/index.ts';
-import { decodeCursor, encodeCursor } from '../members/index.ts';
 import { assertAllowed, type PersonResource } from '../policy/index.ts';
-import { classifySearch } from '../members/index.ts';
 import * as repo from './repo.ts';
 
 interface Ctx {
   actor: Actor;
   requestId: string;
 }
-
-type Row = Awaited<ReturnType<typeof repo.listUsers>>[number];
-const toSummary = (row: Row) => ({
-  id: row.id,
-  personId: row.personId,
-  displayName: row.displayName,
-  email: row.email,
-  isAdmin: row.isAdmin,
-  status: row.status,
-  lastLoginAt: row.lastLoginAt?.toISOString() ?? null,
-});
 
 async function personResource(db: DbOrTx, personId: string): Promise<PersonResource> {
   return { type: 'person', id: personId, unitIds: await activeUnitIdsOf(db, personId) };
@@ -45,7 +26,13 @@ async function loadRow(db: DbOrTx, userId: string) {
 async function loadDetail(db: DbOrTx, userId: string): Promise<UserDetail> {
   const row = await loadRow(db, userId);
   return {
-    ...toSummary(row),
+    id: row.id,
+    personId: row.personId,
+    displayName: row.displayName,
+    email: row.email,
+    isAdmin: row.isAdmin,
+    status: row.status,
+    lastLoginAt: row.lastLoginAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     locality: row.locality,
     version: row.version,
@@ -59,43 +46,18 @@ const versionMismatch = () =>
     'Someone else changed this login. Reload and try again.',
   );
 
-/** Logins in the actor's scope (all of them, for admins), one page at a time (ADR 0017). */
-export async function listUsers(db: Db, ctx: Ctx, query: UserListQuery): Promise<UserListResponse> {
-  assertAllowed(ctx.actor, 'user.list');
-  const rows = await repo.listUsers(db, {
-    scopeUnitIds: ctx.actor.isAdmin ? null : [...ctx.actor.scopeUnitIds],
-    search: query.q ? classifySearch(query.q) : undefined,
-    limit: query.limit,
-    after: query.cursor ? decodeCursor(query.cursor) : undefined,
-  });
-  const page = rows.slice(0, query.limit);
-  const last = page.at(-1);
-  return {
-    items: page.map(toSummary),
-    nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null,
-  };
-}
-
-/** One login, for its detail page. Admins: any. Leaders: logins of people in their scope. */
-export async function getUser(db: Db, ctx: Ctx, userId: string): Promise<UserDetail> {
-  // Members can't use the Users screen at all: refuse before revealing whether the id exists.
-  assertAllowed(ctx.actor, 'user.list');
-  const detail = await loadDetail(db, userId);
-  // Out of scope → 403, not 404, as for members (ADR 0012).
-  assertAllowed(ctx.actor, 'user.view', await personResource(db, detail.personId));
-  return detail;
-}
-
-/** A member's login, for their profile; null if they have none (ADR 0030). Same scope as above. */
+/** A member's login, for their profile; null if they have none (ADR 0030). */
 export async function getMemberLogin(
   db: Db,
   ctx: Ctx,
   personId: string,
 ): Promise<MemberLoginResponse> {
+  // Members see no logins at all: refuse before revealing whether the id exists.
   assertAllowed(ctx.actor, 'user.list');
   if (!(await repo.personExists(db, personId))) {
     throw new AppError('not_found', 'PERSON_NOT_FOUND', 'No such person.');
   }
+  // Out of scope → 403, not 404, as for members (ADR 0012).
   assertAllowed(ctx.actor, 'user.view', await personResource(db, personId));
   const id = await repo.findLoginId(db, personId);
   return { login: id ? await loadDetail(db, id) : null };
@@ -161,7 +123,7 @@ async function changeStatus(
   expectedVersion: number,
   to: 'disable' | 'enable',
 ): Promise<UserDetail> {
-  // Members can't use the Users screen at all: refuse before revealing whether the id exists.
+  // Members can't change any login: refuse before revealing whether the id exists.
   assertAllowed(ctx.actor, 'user.list');
   return db.transaction(async (tx) => {
     const before = await loadRow(tx, userId);

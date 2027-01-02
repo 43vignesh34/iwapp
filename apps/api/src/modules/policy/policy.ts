@@ -100,7 +100,7 @@ const RULES: Partial<Record<Action, Rule>> = {
   'unit.leaders': (actor, resource) =>
     resource?.type === 'unit' && (actor.holdsPost || actor.scopeUnitIds.has(resource.id)),
   // Logins (ADR 0017): leaders see and add logins for people in their scope, the same scope as
-  // member.read. The list query filters by scope; these rules guard one login or one person.
+  // member.read. 'user.list' only asks "may you see any login?"; the others guard one person's.
   'user.list': (actor) => isLeader(actor),
   'user.view': (actor, resource) => inScope(actor, resource),
   'user.invite': (actor, resource) => inScope(actor, resource),

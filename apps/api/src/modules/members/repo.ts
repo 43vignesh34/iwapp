@@ -52,7 +52,7 @@ const WORD_SIMILARITY = 0.4;
 /**
  * Typo-tolerant name match (ADR 0022): EVERY word typed must start, or nearly match, some word
  * of the legal or display name. "Radika" finds "Radhika Sharma" (0.5); "test bv" doesn't match
- * "Test Other Leader", because "bv" matches none of its words. Used by Members and Users.
+ * "Test Other Leader", because "bv" matches none of its words.
  * Words split on anything not a letter or digit. POSIX classes, not "\s": a backslash in a JS
  * template literal is silently dropped, which turned "\s+" into "s+" (split on the letter s).
  */

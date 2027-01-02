@@ -398,8 +398,8 @@ describe('disabling a leader’s login', () => {
     const res = await setLogin(leader.userId, 'disable', 1);
     expect(res.json()).toMatchObject({ status: 409, code: 'ONLY_LEADER' });
     expect(res.body).toContain('Only leader circle');
-    const login = (await call(admin, 'GET', `/users/${leader.userId}`)).json<{ status: string }>();
-    expect(login.status).toBe('active');
+    const after = await call(admin, 'GET', `/members/${leader.personId}/login`);
+    expect(after.json()).toMatchObject({ login: { status: 'active' } });
   });
 
   it('H31, H34: ends the leadership when others remain; enabling does not bring it back', async () => {

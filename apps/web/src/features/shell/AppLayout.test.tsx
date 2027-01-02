@@ -30,7 +30,7 @@ describe('the app shell', () => {
     expect(await screen.findByRole('heading', { name: 'Asha' })).toBeInTheDocument();
   });
 
-  it('an admin gets Members, Users and Audit too', async () => {
+  it('an admin gets Members and Audit too', async () => {
     server.use(
       handlers.me(
         meAs(
@@ -53,7 +53,7 @@ describe('the app shell', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Members', 'Units', 'Users', 'Audit']);
+    ).toEqual(['Members', 'Units', 'Audit']);
   });
 
   it('keeps everything about you top right: profile, editing and signing out', async () => {
