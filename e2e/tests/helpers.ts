@@ -15,6 +15,8 @@ export async function signInAs(page: Page, account: string) {
 /** Opens the menu with your name, top right. */
 export async function openAccountMenu(page: Page) {
   await page.getByRole('button', { name: /^Account:/ }).click();
+  // It fades in. Checked mid-fade, its text "fails" contrast on a slow CI runner.
+  await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
 }
 
 /** Signs out and waits for it to finish: until then the old session still works. */
